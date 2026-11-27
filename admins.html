@@ -30,6 +30,12 @@
     <form class="d-flex gap-2" id="add" autocomplete="off"><input id="em" class="form-control" type="email" inputmode="email" placeholder="name@gmail.com" aria-label="Gmail address to make admin" required><button class="btn btn-primary text-nowrap" type="submit"><i class="bi bi-person-plus"></i>Add</button></form>
     <p class="small text-mute mt-2 mb-0" id="msg">Changes apply straight away. Owners can't be removed.</p>
   </div>
+  <div class="card p-3 mb-4" id="seedCard" hidden>
+    <h2 class="h4">Starter functions</h2>
+    <p class="small text-mute mb-2">These functions were filled in automatically when the app was set up. Remove them to start the schedule fresh.</p>
+    <ul class="small mb-3" id="seedList"></ul>
+    <button class="btn btn-outline-danger" id="seedDel" type="button"><i class="bi bi-trash"></i>Remove starter functions</button>
+  </div>
   <div class="card p-3 mb-4">
     <h2 class="h4">Backup</h2>
     <p class="small text-mute">Download everything — rooms, schedule, checklists, contacts, tasks and messages — including phone numbers. Keep the file private.</p>
@@ -73,7 +79,15 @@ $('#rjs').addEventListener('change',async e=>{const f=e.target.files[0];e.target
  const found=DATA_SECTIONS.filter(s=>d[s]);if(!found.length){$('#bmsg').textContent='No planner data found in that file.';return}
  if(!await ask(`Restore ${found.map(s=>LABEL[s]||s).join(', ')} from ${d.exportedAt?new Date(d.exportedAt).toLocaleString('en-IN'):'this file'}? This replaces the current data for everyone.`,'Restore'))return;
  undoMark(...found);found.forEach(s=>Store.replace(s,d[s]));$('#bmsg').textContent='Restored. Messages are not restored.'});
-Store.on('change',render);render();
+// ---- starter (seeded) functions ----
+const SEEDED=[['Haldi','2026-12-09'],['Baan','2026-12-10'],['Carnival','2026-12-11'],['Bhaat','2026-12-11'],['Wedding & reception','2026-12-12']];
+const isSeed=e=>SEEDED.some(([t,d])=>e.title===t&&e.date===d);
+function seeds(){const ev=(Store.get('schedule').events||[]).filter(isSeed);$('#seedCard').hidden=!ev.length;
+ $('#seedList').innerHTML=ev.map(e=>`<li>${esc(e.title)} — ${new Date(e.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'})}${(e.nek||[]).length?` <span class="text-danger">(has ${e.nek.length} nek)</span>`:''}</li>`).join('')}
+$('#seedDel').addEventListener('click',async()=>{const S=Store.get('schedule'),ev=(S.events||[]).filter(isSeed);if(!ev.length)return;
+ if(!await ask(`Remove ${ev.length} starter function${ev.length>1?'s':''} (${ev.map(e=>e.title).join(', ')}) from the schedule for everyone? You can Undo right after.`,'Remove'))return;
+ undoMark('schedule');S.events=S.events.filter(e=>!isSeed(e));Store.set('schedule',S);seeds()});
+Store.on('change',()=>{render();seeds()});render();seeds();
 </script>
 </body>
 </html>

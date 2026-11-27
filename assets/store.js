@@ -32,13 +32,7 @@ const DEFAULTS = {
   tasks: () => ({ items: [] }),
   contacts: () => ({ items: [] }),
   checklists: () => ({ lists: [] }),
-  schedule: () => ({ events: [
-    { id: id(), date: '2026-12-09', time: '', title: 'Haldi', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },
-    { id: id(), date: '2026-12-10', time: '', title: 'Baan', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },
-    { id: id(), date: '2026-12-11', time: '09:30', title: 'Carnival', venue: 'Aggarwal Sadan, Padampur bypass road, Sri Ganganagar', notes: '' },
-    { id: id(), date: '2026-12-11', time: '13:00', title: 'Bhaat', venue: 'Aggarwal Sadan, Padampur bypass road, Sri Ganganagar', notes: '' },
-    { id: id(), date: '2026-12-12', time: '', title: 'Wedding & reception', venue: 'Anandam Resort, Sri Ganganagar', notes: '' },
-  ] }),
+  schedule: () => ({ events: [] }),
 };
 const fresh = s => (DEFAULTS[s] || (() => ({})))();
 
@@ -206,9 +200,7 @@ export const Store = {
   _remote(s, snap, force) {
     const e = entry(s);
     if (!snap.exists()) {
-      // first ever run: an admin seeds the defaults (e.g. the five functions)
-      if (this.canEdit() && e.rev === 0) { e.dirty = true; this.flush(); }
-      return;
+      return;   // nothing saved yet
     }
     const d = snap.data(), r = d.rev || 0;
     if (!force) {
