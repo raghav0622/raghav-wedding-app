@@ -9,9 +9,8 @@ const PAGES = [
   { href: '/', label: 'Home', icon: 'house-heart', tab: 1 },
   { href: '/today', label: 'Today', icon: 'calendar-day', tab: 1 },
   { href: '/schedule', label: 'Schedule', icon: 'clock-history', tab: 1 },
-  { href: '/guests', label: 'Guests', icon: 'people', tab: 1 },
-  { href: '/rooms', label: 'Aggarwal Sadan Rooms', short: 'Rooms', icon: 'building', tab: 1 },
-  { href: '/checklists', label: 'Checklists', icon: 'ui-checks' },
+  { href: '/checklists', label: 'Checklists', icon: 'ui-checks', tab: 1 },
+  { href: '/rooms', label: 'Aggarwal Sadan Rooms', short: 'Rooms', icon: 'building', tab: 1, admin: true },
   { href: '/contacts', label: 'Contacts', icon: 'person-lines-fill', admin: true },
   { href: '/messages', label: 'Messages', icon: 'chat-heart', admin: true },
   { href: '/tasks', label: 'Tasks', icon: 'list-check', admin: true },
@@ -66,20 +65,21 @@ try {
 // ---------- phone tab bar + More sheet ----------
 const tabs = document.createElement('nav');
 tabs.className = 'tabbar d-lg-none'; tabs.setAttribute('aria-label', 'Main');
-tabs.style.gridTemplateColumns = 'repeat(6,1fr)';
 document.body.appendChild(tabs);
 const sheet = document.createElement('div');
 sheet.className = 'offcanvas offcanvas-bottom more-sheet'; sheet.tabIndex = -1; sheet.id = 'more'; sheet.setAttribute('aria-label', 'More pages');
 document.body.appendChild(sheet);
 
 function drawLinks() {
+  const tabsNow = visible().filter(p => p.tab);
+  tabs.style.gridTemplateColumns = `repeat(${tabsNow.length + 1},1fr)`;
   const extra = visible().filter(p => !p.tab);
   const extraHere = extra.some(p => p.href === here);
-  $('#links').innerHTML = PAGES.filter(p => p.tab).map(p =>
+  $('#links').innerHTML = tabsNow.map(p =>
     `<li class="nav-item"><a class="nav-link${p.href === here ? ' active' : ''}" href="${p.href}"${p.href === here ? ' aria-current="page"' : ''}><i class="bi bi-${p.icon} me-1"></i>${p.label}</a></li>`).join('') +
     `<li class="nav-item dropdown"><a class="nav-link dropdown-toggle${extraHere ? ' active' : ''}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-grid me-1"></i>More</a>
      <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">${extra.map(p => `<li><a class="dropdown-item rounded-3 py-2${p.href === here ? ' active' : ''}" href="${p.href}"><i class="bi bi-${p.icon} me-2"></i>${p.label}</a></li>`).join('')}</ul></li>`;
-  const main = PAGES.filter(p => p.tab);
+  const main = tabsNow;
   const inMore = !main.some(p => p.href === here);
   tabs.innerHTML = main.map(p => `<a href="${p.href}" class="${p.href === here ? 'active' : ''}"${p.href === here ? ' aria-current="page"' : ''}><i class="bi bi-${p.icon}${p.href === here && p.icon !== 'clock-history' && p.icon !== 'calendar-day' ? '-fill' : ''}"></i><span>${p.short || p.label}</span></a>`).join('') +
     `<button type="button" class="${inMore ? 'active' : ''}" data-bs-toggle="offcanvas" data-bs-target="#more" aria-controls="more"><i class="bi bi-grid${inMore ? '-fill' : ''}"></i><span>More</span></button>`;

@@ -37,7 +37,7 @@
 <main class="container page">
   <div class="position-relative mb-4" style="max-width:680px">
     <i class="bi bi-search position-absolute text-mute" style="left:14px;top:13px"></i>
-    <input id="find" class="form-control ps-5 shadow-sm" type="search" placeholder="Search guests, rooms, phone, town…" aria-label="Search everything">
+    <input id="find" class="form-control ps-5 shadow-sm" type="search" placeholder="Search functions, checklists, rooms…" aria-label="Search everything">
     <div class="list-group mt-2 shadow-sm" id="found" hidden></div>
   </div>
 
@@ -80,21 +80,17 @@ function events(){const ev=(Store.get('schedule').events||[]).filter(e=>e.date>=
   :'<div class="list-group-item empty">Nothing scheduled ahead.</div>'}
 
 function glance(){
- const R=Object.values(Store.get('rooms').rooms||{}),G=Store.get('guests').items||[],C=Store.get('checklists').lists||[];
- const coming=G.filter(g=>g.rsvp==='yes').reduce((s,g)=>s+(+g.count||0),0);
+ const R=Object.values(Store.get('rooms').rooms||{}),C=Store.get('checklists').lists||[];
  const ci=C.flatMap(l=>l.items||[]);
- const tiles=[['/guests','people','Guests',coming,`coming · ${G.filter(g=>(g.rsvp||'pending')==='pending').length} pending`],
-  ['/rooms','building','Rooms',R.length+' / 21','allotted'],
-  ['/checklists','ui-checks','Checklists',ci.filter(i=>i.done).length+' / '+ci.length,'ticked']];
- if(Store.canEdit()){const T=Store.get('tasks').items||[];tiles.push(['/tasks','list-check','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`])}
- else tiles.push(['/schedule','clock-history','Functions',(Store.get('schedule').events||[]).length,'in the programme']);
+ const tiles=[['/checklists','ui-checks','Checklists',ci.filter(i=>i.done).length+' / '+ci.length,'ticked'],
+  ['/schedule','clock-history','Functions',(Store.get('schedule').events||[]).length,'in the programme']];
+ if(Store.canEdit()){const T=Store.get('tasks').items||[];tiles.unshift(['/rooms','building','Rooms',R.length+' / 21','allotted']);tiles.push(['/tasks','list-check','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`])}
  $('#glance').innerHTML=tiles.map(([h,i,t,b,s])=>`<div class="col"><a class="card p-3 h-100 text-decoration-none text-reset lift" href="${h}"><i class="bi bi-${i} fs-4" style="color:var(--bs-primary)"></i><div class="fw-bold mt-1">${t}</div><div style="font:400 28px/1.1 'Rozha One',serif">${esc(b)}</div><div class="small text-mute">${esc(s)}</div></a></div>`).join('');
  const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];
  $('#lastMsg').innerHTML=`<div class="d-flex justify-content-between align-items-baseline"><h3 class="h5 m-0" style="font-family:'Rozha One',serif">Messages</h3><a href="/messages" class="small fw-semibold">Open <i class="bi bi-arrow-right"></i></a></div>`+(m?`<p class="mt-2 mb-1" style="white-space:pre-line">${esc(m.text.length>160?m.text.slice(0,160)+'…':m.text)}</p><div class="small text-mute">${esc(m.by)}</div>`:'<p class="text-mute mt-2 mb-0">No messages yet.</p>')}
 
 function find(q){q=q.toLowerCase();const out=[];const has=(...v)=>v.join(' ').toLowerCase().includes(q);const add=(page,label,title,sub)=>out.push({page,label,title,sub});
- (Store.get('guests').items||[]).forEach(g=>{if(has(g.name,g.town,g.phone,g.notes))add('/guests','Guest',g.name,[g.town,g.count?g.count+' people':'',g.room?'Room '+g.room:''].filter(Boolean).join(' · '))});
- Object.entries(Store.get('rooms').rooms||{}).forEach(([k,a])=>{if(has(k,a.party,a.phone,(a.guests||[]).join(' ')))add('/rooms','Room',(k==='HALL'?'Hall':'Room '+k)+' · '+(a.party||''),a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'')});
+ if(Store.canEdit())Object.entries(Store.get('rooms').rooms||{}).forEach(([k,a])=>{if(has(k,a.party,a.phone,(a.guests||[]).join(' ')))add('/rooms','Room',(k==='HALL'?'Hall':'Room '+k)+' · '+(a.party||''),a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'')});
  (Store.get('schedule').events||[]).forEach(e=>{if(has(e.title,e.venue,(e.duties||[]).map(d=>d.job+' '+d.who).join(' ')))add('/schedule','Function',e.title,`${+e.date.slice(8)} Dec · ${e.venue||''}`)});
  (Store.get('checklists').lists||[]).forEach(l=>{if(has(l.name,(l.items||[]).map(i=>i.text).join(' ')))add('/checklists','Checklist',l.name,`${(l.items||[]).length} items`)});
  if(Store.canEdit()){

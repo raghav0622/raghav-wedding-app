@@ -22,7 +22,7 @@
 <script src="https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js" defer></script>
 </head>
 <body data-admin-only>
-<header class="hero"><div class="container"><h1>Admins &amp; backup</h1><p class="lead">Admins can edit everything and see Contacts, Messages and Tasks. Everyone else can only view.</p></div></header>
+<header class="hero"><div class="container"><h1>Admins &amp; backup</h1><p class="lead">Admins can edit everything and see Rooms, Contacts, Messages and Tasks. Everyone else can only view.</p></div></header>
 <main class="container page" style="max-width:820px">
   <div class="card p-3 mb-4">
     <h2 class="h4">Who can edit</h2>
@@ -32,7 +32,7 @@
   </div>
   <div class="card p-3 mb-4">
     <h2 class="h4">Backup</h2>
-    <p class="small text-mute">Download everything — guests, rooms, schedule, checklists, contacts, tasks and messages — including phone numbers. Keep the file private.</p>
+    <p class="small text-mute">Download everything — rooms, schedule, checklists, contacts, tasks and messages — including phone numbers. Keep the file private.</p>
     <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" id="bxl" type="button"><i class="bi bi-file-earmark-excel"></i>Download Excel</button><button class="btn btn-outline-secondary" id="bjs" type="button"><i class="bi bi-filetype-json"></i>Backup file</button></div>
   </div>
   <div class="card p-3">
@@ -52,7 +52,7 @@ function render(){
 async function setList(list){$('#msg').textContent='Saving…';try{await Store.setAdmins(list);$('#msg').textContent='Updated.'}catch(e){$('#msg').textContent='Could not update: '+(e.code||e.message)}}
 $('#add').addEventListener('submit',async e=>{e.preventDefault();const v=$('#em').value.trim().toLowerCase();if(!v)return;if(Store.admins().includes(v)){$('#msg').textContent='Already an admin.';return}await setList([...Store.extraAdmins(),v]);$('#em').value=''});
 document.addEventListener('click',async e=>{const r=e.target.closest('[data-r]');if(!r)return;if(await ask(`Remove ${r.dataset.r} as admin? They will become view-only.`,'Remove'))await setList(Store.extraAdmins().filter(x=>x!==r.dataset.r))});
-const LABEL={guests:'Guests',rooms:'Rooms',schedule:'Schedule',contacts:'Contacts',tasks:'Tasks',checklists:'Checklists'};
+const LABEL={rooms:'Rooms',schedule:'Schedule',contacts:'Contacts',tasks:'Tasks',checklists:'Checklists'};
 function allData(){const d={exportedAt:new Date().toISOString(),by:Store.email()};DATA_SECTIONS.forEach(s=>d[s]=Store.get(s));d.messages=Store.messages();return d}
 const flat=v=>Array.isArray(v)?v.map(x=>typeof x==='object'?Object.values(x).filter(Boolean).join(' — '):x).join('; '):v&&typeof v==='object'?JSON.stringify(v):v;
 function rows(s,d){

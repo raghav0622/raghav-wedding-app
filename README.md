@@ -8,18 +8,17 @@ Built with Bootstrap 5.3 + Bootstrap Icons + NProgress (CDN), no build step.
 - `/` Home: photo hero, countdown, search everything, at a glance
 - `/today` Today board: now/next, functions, check-ins, tasks, checklists, morning WhatsApp summary
 - `/schedule` Timeline: add/edit, duties, mark done / postpone / cancel / duplicate, maps
-- `/guests` Guest families, RSVP, room assignment (fills Rooms), bulk add, WhatsApp messages
-- `/rooms` Aggarwal Sadan (10–13 Dec): floor plan, desk check-in/out, WhatsApp room details, print
+- `/rooms` (admins only) Aggarwal Sadan (10–13 Dec): floor plan, desk check-in/out, WhatsApp room details, print
 - `/checklists` General checklists with starters
 - `/contacts` · `/messages` · `/tasks` (admins only)
-- `/print` Programme card, duty lists, guest list, room list
+- `/print` Programme card, duty lists, room list
 - `/admins` Admins, Excel/JSON backup, restore
 - `/guest` Public programme page for guests
 - `/debug` Diagnostics
 
 ## Who can do what
 - **Login is optional.** Without signing in the app is in view mode.
-- **Admins** can edit everything and see Contacts, Messages and Tasks. Owners (permanent): cgoyal200@gmail.com, nandinigoyal000@gmail.com, iamraghavgoyal@gmail.com.
+- **Admins** can edit everything and see Rooms, Contacts, Messages and Tasks. Owners (permanent): cgoyal200@gmail.com, nandinigoyal000@gmail.com, iamraghavgoyal@gmail.com.
 - More admins are added on the **Admins** page (stored in Firestore `config/admins`). No code change needed.
 - Everyone else (signed in or not) is **view only** and never receives sensitive data: phone numbers and notes are kept in separate admin-only documents (`<section>__p`); Contacts, Messages, Tasks, Shopping, Budget and Shagun are admin-only.
 - **Install:** Android/Chrome shows an "Install app" button; on iPhone use Share → Add to Home Screen.

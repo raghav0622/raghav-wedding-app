@@ -10,8 +10,8 @@ const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const KEY = 'raghavkimehak:v3';
 // Private fields (phone numbers, notes) of public pages are stored in a separate
 // admin-only document "<section>__p", so non-admins never receive them.
-const PRIVATE = { guests: ['phone', 'notes'], rooms: ['phone', 'notes'] };
-const BASE = ['rooms', 'tasks', 'schedule', 'contacts', 'guests', 'checklists'];
+const PRIVATE = { rooms: ['phone', 'notes'] };
+const BASE = ['rooms', 'tasks', 'schedule', 'contacts', 'checklists'];
 const SECTIONS = [...BASE, ...Object.keys(PRIVATE).map(s => s + '__p')];
 export const DATA_SECTIONS = BASE;
 // Admins (signed in with Google) can change everything and see all private data.
@@ -20,7 +20,7 @@ export const DATA_SECTIONS = BASE;
 // More admins are added from the Admins page and stored in Firestore at config/admins.
 export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com'];
 // sections only admins can read (must match privateSection() in firestore.rules)
-const ADMIN_ONLY = ['tasks', 'contacts', ...Object.keys(PRIVATE).map(s => s + '__p')];
+const ADMIN_ONLY = ['rooms', 'tasks', 'contacts', ...Object.keys(PRIVATE).map(s => s + '__p')];
 // where the records live inside each section with private fields
 const recs = (s, d) => s === 'rooms' ? Object.entries(d.rooms || {}) : (d.items || []).map(x => [x.id, x]);
 const SAVE_DELAY = 700;         // ms after the last change
@@ -29,7 +29,6 @@ const DEFAULTS = {
   rooms: () => ({ rooms: {}, cap: {} }),
   tasks: () => ({ items: [] }),
   contacts: () => ({ items: [] }),
-  guests: () => ({ items: [] }),
   checklists: () => ({ lists: [] }),
   schedule: () => ({ events: [
     { id: id(), date: '2026-12-09', time: '', title: 'Haldi', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },

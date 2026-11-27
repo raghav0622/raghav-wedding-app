@@ -77,7 +77,7 @@ function render(){
  const boxes=[];
  boxes.push(box('clock-history','Functions','/schedule',ev.map(e=>li(e.time?t12(e.time):'All day',esc(e.title),[e.venue,...(e.duties||[]).map(x=>x.job+(x.who?' — '+x.who:''))].filter(Boolean).map(esc).join(' · '),e.status==='done'?'done':'',qb('ev',e.id,e.status==='done'?'Done':'Mark done',e.status==='done'))),'No functions on this day.'));
  const ins=Object.entries(R).filter(([,a])=>a.inD===D),outs=Object.entries(R).filter(([,a])=>a.outD===D);
- boxes.push(box('building','Aggarwal Sadan','/rooms',[...ins.map(([k,a])=>li('In',`Room ${esc(k==='HALL'?'Hall':k)} · ${esc(a.party||'')}`,a.status==='in'||a.status==='out'?'checked in':'not checked in yet','',qb('room',k,a.status==='in'||a.status==='out'?'In':'Check in',a.status==='in'||a.status==='out'))),
+ if(admin)boxes.push(box('building','Aggarwal Sadan','/rooms',[...ins.map(([k,a])=>li('In',`Room ${esc(k==='HALL'?'Hall':k)} · ${esc(a.party||'')}`,a.status==='in'||a.status==='out'?'checked in':'not checked in yet','',qb('room',k,a.status==='in'||a.status==='out'?'In':'Check in',a.status==='in'||a.status==='out'))),
   ...outs.map(([k,a])=>li('Out',`Room ${esc(k==='HALL'?'Hall':k)} · ${esc(a.party||'')}`,a.status==='out'?'checked out':'still in','',qb('roomout',k,a.status==='out'?'Out':'Check out',a.status==='out')))],'No check-ins or check-outs.'));
  if(admin){
   const Tk=(Store.get('tasks').items||[]).filter(t=>!t.done&&t.due&&t.due<=D);

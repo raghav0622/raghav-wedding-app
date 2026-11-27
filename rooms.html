@@ -49,7 +49,7 @@
 @media print{.floors,.legend,.filters-row{display:none!important}}
 </style>
 </head>
-<body>
+<body data-admin-only>
 <header class="hero noprint"><div class="container"><h1>Aggarwal Sadan</h1><p class="lead">Guest rooms · booked 10–13 Dec 2026 · Padampur bypass road, Sri Ganganagar</p>
   <div class="row row-cols-2 row-cols-sm-4 g-2 mt-2" id="stats"></div></div></header>
 <main class="container page">
@@ -159,9 +159,6 @@ function shareLink(id){const a=S.rooms[id];if(!a)return '#';
  const txt=`Namaste ${a.party||''}!\nYour stay for Mehak & Raghav's wedding:\nRoom ${nameOf(id).replace('Room ','')} at Aggarwal Sadan, Padampur bypass road, Sri Ganganagar\n${a.inD?dl(a.inD)+' → '+dl(a.outD):''}\nMap: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Aggarwal Sadan Padampur bypass road Sri Ganganagar')}`;
  let d=String(a.phone||'').replace(/[^\d]/g,'');if(d.length===10)d='91'+d;
  return `https://wa.me/${d}?text=${encodeURIComponent(txt)}`}
-function syncGuest(roomId,a){if(!a?.guestId)return;const G=Store.get('guests');const g=(G.items||[]).find(x=>x.id===a.guestId);if(!g)return;
- if(a.vacated){g.room=''}else{g.room=roomId;g.inD=a.inD;g.outD=a.outD;g.name=a.party||g.name;g.phone=a.phone}
- Store.set('guests',G)}
 function check(){const n=guests().length||(+$('#fCount').value||0),c=+$('#fCap').value||0,w=[];
  if(c&&n>c)w.push(`${n} guests for ${c} places — add extra mattresses or move someone.`);
  if($('#fOut').value<=$('#fIn').value)w.push('Check-out must be after check-in.');
@@ -179,9 +176,9 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!Store.canEdit())r
  if(c===''||+c===bedsSum(id))delete S.cap[id];else S.cap[id]=+c;
  const prev=S.rooms[id]||{};
  S.rooms[id]={party:$('#fParty').value.trim(),guests:guests(),count:+$('#fCount').value||0,phone:$('#fPhone').value.trim(),
-  inD:$('#fIn').value,outD:$('#fOut').value,status:$('#fStat').dataset.val,notes:$('#fNotes').value.trim(),...(prev.guestId?{guestId:prev.guestId}:{})};
- syncGuest(id,S.rooms[id]);dlg.close();commit()});
-$('#clr').addEventListener('click',()=>{undoMark('rooms','guests');const id=cur,a=S.rooms[id];delete S.rooms[id];syncGuest(id,{...a,vacated:true});dlg.close();commit()});
+  inD:$('#fIn').value,outD:$('#fOut').value,status:$('#fStat').dataset.val,notes:$('#fNotes').value.trim()};
+ dlg.close();commit()});
+$('#clr').addEventListener('click',()=>{undoMark('rooms');const id=cur,a=S.rooms[id];delete S.rooms[id];dlg.close();commit()});
 $('#print').addEventListener('click',()=>{F.night='all';F.q='';render();window.print()});
 async function copy(txt,btn){const o=btn.innerHTML;try{await navigator.clipboard.writeText(txt);btn.innerHTML='<i class="bi bi-check2"></i>Copied'}catch(e){btn.textContent='Copy blocked'}setTimeout(()=>btn.innerHTML=o,1800)}
 $('#copyAll').addEventListener('click',e=>{const L=['*Aggarwal Sadan – room allotment*',''];
