@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -21,7 +21,7 @@
   <div class="stats" id="stats"></div>
 </header>
 <main class="band">
-  <div class="head"><input id="q" type="search" placeholder="Search family, town, phone" aria-label="Search guests"><button class="btn edit-only" id="new" type="button">+ Add</button></div>
+  <div class="head"><input id="q" type="search" placeholder="Search family, town, phone" aria-label="Search guests"><button class="btn ghost edit-only" id="bulk" type="button">Bulk add</button><button class="btn edit-only" id="new" type="button">+ Add</button></div>
   <div class="filters" id="filters"></div>
   <ul class="list" id="list"></ul>
 </main>
@@ -50,9 +50,20 @@
   </form>
 </div>
 
+<div class="ov" id="bov" role="dialog" aria-modal="true" aria-labelledby="bt">
+  <form class="dlg" id="bfrm" autocomplete="off">
+    <h2 id="bt">Bulk add guests</h2>
+    <p class="note" style="margin-top:0">Paste one family per line — from WhatsApp, Excel or notes. Name first; town, phone and number of people in any order, separated by commas or tabs. Example:<br><b>Sharma family, Hisar, 9829012345, 4</b></p>
+    <div class="f"><label for="bTxt">List</label><textarea id="bTxt" rows="8" placeholder="Sharma family, Hisar, 9829012345, 4&#10;Bansal ji	Delhi	3	9414011111&#10;Mittal family 98290 55555 5"></textarea></div>
+    <div class="f"><span class="lab">Mark everyone as</span><div class="seg" id="bRsvp"></div></div>
+    <p class="note" id="bPrev" style="margin:0 0 8px"></p>
+    <div class="acts"><span></span><span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="bCancel">Cancel</button><button type="submit" class="btn" id="bGo">Add guests</button></span></div>
+  </form>
+</div>
+
 <script type="module">
 import { Store } from '/assets/store.js';
-import { ask } from '/assets/shell.js';
+import { ask, undoMark } from '/assets/shell.js';
 import { $, esc, seg, multi, multiVal, modal, phoneBtns, dShort, dLong, t12, waLink, mapLink, qParam } from '/assets/ui.js';
 
 const ROOMS=['101','102','103','104','105','106','107','108','109','110','HALL','201','202','203','204','205','206','207','208','209','210'];
@@ -89,7 +100,7 @@ function render(){
    if(['yes','pending','no'].includes(F)&&r!==F)return false;
    return !q||[g.name,g.town,g.phone,g.notes,g.room].join(' ').toLowerCase().includes(q)});
  $('#list').innerHTML=vis.length?vis.map(g=>{const r=g.rsvp||'pending';return `<li><button class="main" type="button" data-id="${esc(g.id)}"><b>${esc(g.name)}</b>
-  <span class="m">${[g.town,count(g)?count(g)+' people':''].filter(Boolean).map(esc).join(' · ')}</span>
+  <span class="m">${[g.town,count(g)?count(g)+(count(g)===1?' person':' people'):''].filter(Boolean).map(esc).join(' · ')}</span>
   <span class="pill ${r==='yes'?'y':r==='no'?'n':'w'}">${RSVP.find(x=>x[0]===r)[1]}</span>${g.room?`<span class="pill">Room ${esc(rLabel(g.room))} · ${dShort(g.inD)}–${dShort(g.outD)}</span>`:''}${(g.fns||[]).map(f=>`<span class="pill">${esc(f)}</span>`).join('')}
   ${g.notes?`<span class="m">${esc(g.notes)}</span>`:''}</button><span class="acts2">${phoneBtns(g.phone,g.name)}</span></li>`}).join('')
   :`<li style="display:block;color:var(--mute)">${items.length?'No match.':'No guests yet.'}</li>`}
@@ -118,6 +129,35 @@ function syncRoom(g,prevRoom){
  Store.set('rooms',R)}
 
 $('#new').addEventListener('click',()=>open(null));
+// ---- bulk add: one family per line ----
+const bdlg=modal($('#bov'));
+function parseLine(line){
+ let parts=line.split(/\t|,|;/).map(x=>x.trim()).filter(Boolean);
+ let phone='',count=0,rest=[];
+ if(parts.length===1){ // no separators: pull phone and a small number out of the text
+  let t=parts[0];const pm=t.match(/((?:\+?91[\s-]?)?\d{5}[\s-]?\d{5}|\b0\d{2,4}[\s-]?\d{6,8})/);if(pm){phone=pm[1].replace(/[\s-]/g,'');t=t.replace(pm[1],' ')}
+  const cm=t.match(/(?:^|\s)(\d{1,2})(?:\s*(?:people|persons|log|members|pax))?(?=\s|$)/i);if(cm){count=+cm[1];t=t.replace(cm[0],' ')}
+  return {name:t.replace(/\s+/g,' ').trim(),town:'',phone,count};
+ }
+ for(const x of parts){const d=x.replace(/[\s-]/g,'');
+  if(!phone&&/^\+?\d{10,13}$/.test(d))phone=d;
+  else if(!count&&/^\d{1,2}(\s*(people|persons|log|members|pax))?$/i.test(x))count=parseInt(x);
+  else rest.push(x)}
+ return {name:rest[0]||'',town:rest.slice(1).join(', '),phone,count};
+}
+function parsed(){return $('#bTxt').value.split('\n').map(l=>l.trim()).filter(Boolean).map(parseLine).filter(g=>g.name)}
+function preview(){const list=parsed(),have=new Set((G.items||[]).map(g=>g.name.toLowerCase()));
+ const dup=list.filter(g=>have.has(g.name.toLowerCase())).length;
+ $('#bPrev').textContent=list.length?`${list.length-dup} new families, ${list.reduce((s,g)=>s+(g.count||1),0)} people${dup?` · ${dup} already on the list (skipped)`:''}. First: ${list[0].name}${list[0].town?', '+list[0].town:''}${list[0].phone?', '+list[0].phone:''}${list[0].count?', '+list[0].count+' people':''}`:'';
+ $('#bGo').textContent=list.length-dup>0?`Add ${list.length-dup} families`:'Add guests'}
+$('#bulk').addEventListener('click',()=>{if(!Store.canEdit())return;$('#bTxt').value='';seg($('#bRsvp'),RSVP,'pending');preview();bdlg.open();$('#bTxt').focus()});
+$('#bTxt').addEventListener('input',preview);
+$('#bCancel').addEventListener('click',bdlg.close);
+$('#bfrm').addEventListener('submit',e=>{e.preventDefault();const have=new Set((G.items||[]).map(g=>g.name.toLowerCase()));
+ const add=parsed().filter(g=>!have.has(g.name.toLowerCase()));if(!add.length){bdlg.close();return}
+ G.items||=[];const rs=$('#bRsvp').dataset.val;
+ add.forEach(g=>G.items.push({id:Store.newId(),name:g.name,town:g.town,phone:g.phone,count:g.count||1,rsvp:rs,fns:[],room:'',inD:'2026-12-10',outD:'2026-12-13',notes:''}));
+ Store.set('guests',G);bdlg.close();render()});
 $('#q').addEventListener('input',e=>{Q=e.target.value.trim();render()});
 document.addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
  const m=e.target.closest('.main[data-id]');if(m)open(m.dataset.id)});
@@ -135,7 +175,7 @@ $('#frm').addEventListener('submit',async e=>{e.preventDefault();
  if(prev)Object.assign(prev,v);else G.items.push({id,...v});
  Store.set('guests',G);syncRoom({id,...v},prevRoom);dlg.close();render()});
 $('#del').addEventListener('click',async()=>{const id=cur;dlg.close();const g=G.items.find(x=>x.id===id);
- if(g&&await ask(`Delete ${g.name}?${g.room?' Their room will be freed.':''}`,'Delete')){G.items=G.items.filter(x=>x.id!==id);Store.set('guests',G);if(g.room)syncRoom({...g,room:''},g.room);render()}});
+ if(g&&undoMark('guests','rooms')){G.items=G.items.filter(x=>x.id!==id);Store.set('guests',G);if(g.room)syncRoom({...g,room:''},g.room);render()}});
 Store.on('change',()=>{G=Store.get('guests');R=Store.get('rooms');render()});
 render();
 </script>

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -23,7 +23,10 @@
 .box h2{font-size:22px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .box h2 a{font:600 14px Mukta,sans-serif;color:var(--pink);text-decoration:none}
 .rows{list-style:none;margin:0;padding:0}
-.rows li{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.rows li{display:grid;grid-template-columns:4.6em minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.rows b{font-size:17px}
+.qb{border:0;border-radius:12px;min-height:48px;min-width:96px;padding:0 14px;font:700 15px Mukta,sans-serif;background:var(--ink);color:var(--bg);cursor:pointer}
+.qb.on{background:var(--comT);color:light-dark(#1c6b46,#8fe0b5)}
 .rows li:first-child{border-top:0}
 .rows .t{font:400 16px/1.3 "Rozha One",serif;text-align:end;white-space:nowrap}
 .rows .m{display:block;font-size:14px;color:var(--mute)}
@@ -58,7 +61,9 @@ const DAYS=['2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
 const T0=today();
 let D=DAYS.includes(T0)?T0:(T0<DAYS[0]?DAYS[0]:T0);
 const nowHM=()=>{const n=new Date();return String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')};
-const li=(t,main,sub,cls='')=>`<li class="${cls}"><span class="t">${t||''}</span><div>${main}${sub?`<span class="m">${sub}</span>`:''}</div></li>`;
+const li=(t,main,sub,cls='',act='')=>`<li class="${cls}"><span class="t">${t||''}</span><div>${main}${sub?`<span class="m">${sub}</span>`:''}</div>${act}</li>`;
+// big one-tap action button (admins only)
+const qb=(kind,id,label,on)=>Store.canEdit()?`<button class="qb ${on?'on':''}" type="button" data-q="${kind}" data-id="${esc(id)}">${label}</button>`:'';
 const box=(title,href,items,empty)=>`<section class="box"><h2>${title}${href?`<a href="${href}">Open →</a>`:''}</h2>${items.length?`<ul class="rows">${items.join('')}</ul>`:`<p class="none">${empty}</p>`}</section>`;
 
 function render(){
@@ -77,15 +82,15 @@ function render(){
  const boxes=[];
  boxes.push(box('Functions','/schedule',ev.map(e=>li(e.time?t12(e.time):'All day',`<b>${esc(e.title)}</b>`,[e.venue,...(e.duties||[]).map(x=>x.job+(x.who?' — '+x.who:''))].filter(Boolean).map(esc).join(' · '),(e.status==='done'?'done':'')+(e===cur?' cur':''))),'No functions on this day.'));
  const arr=A.filter(a=>a.date===D).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
- boxes.push(box(`Arrivals (${arr.reduce((s,a)=>s+(+a.people||0),0)} people)`,'/arrivals',arr.map(a=>li(a.time?t12(a.time):'',`<b>${esc(a.who)}</b>`,[a.from,a.pick?'pickup: '+a.pick:'NO PICKUP YET',a.to?'→ '+a.to:''].filter(Boolean).map(esc).join(' · '),a.done?'done':'')),'No arrivals on this day.'));
+ boxes.push(box(`Arrivals (${arr.reduce((s,a)=>s+(+a.people||0),0)} people)`,'/arrivals',arr.map(a=>li(a.time?t12(a.time):'',`<b>${esc(a.who)}</b>`,[a.from,a.pick?'pickup: '+a.pick:'NO PICKUP YET',a.to?'→ '+a.to:''].filter(Boolean).map(esc).join(' · '),a.done?'done':'',qb('arr',a.id,a.done?'✓ Arrived':'Arrived',a.done))),'No arrivals on this day.'));
  const trips=V.filter(v=>v.date===D).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
- boxes.push(box('Vehicles','/vehicles',trips.map(v=>li(v.time?t12(v.time):'',`<b>${esc(v.name)}</b> ${esc(v.from||'')} → ${esc(v.to||'')}`,[v.driver,v.seats?v.seats+' seats':''].filter(Boolean).map(esc).join(' · '),v.done?'done':'')),'No trips on this day.'));
+ boxes.push(box('Vehicles','/vehicles',trips.map(v=>li(v.time?t12(v.time):'',`<b>${esc(v.name)}</b> ${esc(v.from||'')} → ${esc(v.to||'')}`,[v.driver,v.seats?v.seats+' seats':''].filter(Boolean).map(esc).join(' · '),v.done?'done':'',qb('veh',v.id,v.done?'✓ Done':'Done',v.done))),'No trips on this day.'));
  const ins=Object.entries(R).filter(([,a])=>a.inD===D),outs=Object.entries(R).filter(([,a])=>a.outD===D);
- boxes.push(box('Aggarwal Sadan','/rooms',[...ins.map(([k,a])=>li('In',`<b>Room ${esc(k==='HALL'?'Hall':k)}</b> ${esc(a.party||'')}`,a.status==='in'?'checked in':'not checked in yet',a.status==='in'?'done':'')),
-  ...outs.map(([k,a])=>li('Out',`<b>Room ${esc(k==='HALL'?'Hall':k)}</b> ${esc(a.party||'')}`,a.status==='out'?'checked out':'still in',a.status==='out'?'done':''))],'No check-ins or check-outs.'));
+ boxes.push(box('Aggarwal Sadan','/rooms',[...ins.map(([k,a])=>li('In',`<b>Room ${esc(k==='HALL'?'Hall':k)}</b> ${esc(a.party||'')}`,a.status==='in'?'checked in':'not checked in yet',a.status==='in'?'done':'',qb('room',k,a.status==='in'||a.status==='out'?'✓ In':'Check in',a.status==='in'||a.status==='out'))),
+  ...outs.map(([k,a])=>li('Out',`<b>Room ${esc(k==='HALL'?'Hall':k)}</b> ${esc(a.party||'')}`,a.status==='out'?'checked out':'still in',a.status==='out'?'done':'',qb('roomout',k,a.status==='out'?'✓ Out':'Check out',a.status==='out')))],'No check-ins or check-outs.'));
  if(admin){
   const Tk=(Store.get('tasks').items||[]).filter(t=>!t.done&&t.due&&t.due<=D);
-  boxes.push(box('Tasks due','/tasks',Tk.map(t=>li(t.due<D?'Late':'Due',`<b>${esc(t.title)}</b>`,[t.to?nameOf(t.to):t.who,t.fn].filter(Boolean).map(esc).join(' · '))),'Nothing due.'));
+  boxes.push(box('Tasks due','/tasks',Tk.map(t=>li(t.due<D?'Late':'Due',`<b>${esc(t.title)}</b>`,[t.to?nameOf(t.to):t.who,t.fn].filter(Boolean).map(esc).join(' · '),'',qb('task',t.id,'Done',false))),'Nothing due.'));
   const B=(Store.get('budget').items||[]).filter(b=>(+b.total||0)>(+b.paid||0)&&b.due&&b.due<=addDays(D,7));
   boxes.push(box('Payments due (7 days)','/budget',B.map(b=>li(dd(b.due).getDate()+' Dec',`<b>${rupees(b.total-b.paid)}</b> ${esc(b.vendor||b.item)}`,esc(b.item))),'No payments due.'));
   const Sh=(Store.get('shopping').items||[]).filter(x=>!x.done&&(!x.fn||ev.some(e=>e.title===x.fn)));
@@ -115,7 +120,15 @@ function summary(){
  $('#txt').value=L.join('\n').trim();update()}
 function update(){$('#wa').href=waLink('',$('#txt').value)}
 
-document.addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){D=d.dataset.d;render()}});
+document.addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){D=d.dataset.d;render();return}
+ const q=e.target.closest('[data-q]');if(!q||!Store.canEdit())return;const id=q.dataset.id,k=q.dataset.q;
+ const flip=(sec,key,fld)=>{const X=Store.get(sec);const it=(X[key]||[]).find(x=>x.id===id);if(it){it[fld]=!it[fld];if(sec==='tasks')it.doneBy=it.done?Store.email():'';Store.set(sec,X);render()}};
+ if(k==='arr')flip('arrivals','items','done');
+ else if(k==='veh')flip('vehicles','items','done');
+ else if(k==='task')flip('tasks','items','done');
+ else{const R=Store.get('rooms');const a=(R.rooms||{})[id];if(!a)return;
+  if(k==='room')a.status=a.status==='in'?'reserved':'in';else a.status=a.status==='out'?'in':'out';
+  a[a.status==='out'?'outAt':'inAt']=new Date().toISOString();Store.set('rooms',R);render()}});
 $('#who').addEventListener('change',summary);
 $('#txt').addEventListener('input',update);
 $('#copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText($('#txt').value);e.target.textContent='Copied'}catch(x){e.target.textContent='Copy blocked'}setTimeout(()=>e.target.textContent='Copy',1500)});

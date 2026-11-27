@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<title>Print sheets · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.paper{background:#fff;color:#1a0a14;border:1px solid var(--line);border-radius:12px;padding:22px;max-width:780px}
+.paper h2{font:400 26px/1.1 "Rozha One",serif;margin:0 0 4px;color:#1a0a14}
+.paper h3{font:400 20px/1.2 "Rozha One",serif;margin:18px 0 6px;color:#1a0a14;border-bottom:2px solid #f4a300;padding-bottom:3px}
+.paper .sub{color:#555;margin:0 0 10px;font-size:14px}
+.paper table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:8px}
+.paper th,.paper td{border:1px solid #ccc;padding:6px 8px;text-align:start;vertical-align:top;color:#1a0a14}
+.paper th{background:#f6eef2;font-size:13px}
+.paper .card{border:2px solid #f4a300;border-radius:14px;padding:18px;text-align:center}
+.paper .card .ev{margin:10px 0;padding-top:8px;border-top:1px dashed #ddd}
+.paper .card b{font:400 20px "Rozha One",serif}
+.page{break-after:page}
+.page:last-child{break-after:auto}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+@media print{main.band{padding:0}.ctl,.filters,.hint{display:none!important}.paper{border:0;padding:0;max-width:none}}
+</style>
+</head>
+<body data-admin-only>
+<header class="band top noprint">
+  <h1>Print sheets</h1>
+  <p class="sub">Pick a sheet, then Print (or Save as PDF from the print screen).</p>
+</header>
+<main class="band">
+  <div class="filters" id="kinds"></div>
+  <div class="ctl"><button class="btn" id="go" type="button">Print</button><span class="note hint" style="margin:0">On a phone: Print → Save as PDF, then share on WhatsApp.</span></div>
+  <div class="paper" id="out"></div>
+</main>
+<script type="module">
+import { Store } from '/assets/store.js';
+import '/assets/shell.js';
+import { $, esc, dLong, t12 } from '/assets/ui.js';
+const KINDS=[['programme','Guest programme card'],['duties','Duty list per function'],['drivers','Driver sheets'],['guests','Guest list'],['rooms','Room desk list']];
+let K=new URLSearchParams(location.search).get('k')||'programme';
+const evs=()=>(Store.get('schedule').events||[]).filter(e=>e.status!=='cancelled').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+const tbl=(head,rows)=>`<table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c??'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+function render(){
+ $('#kinds').innerHTML=KINDS.map(([k,l])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${K===k}">${l}</button>`).join('');
+ let h='';
+ if(K==='programme'){h=`<div class="card"><p style="margin:0;color:#c8155c;font:400 16px 'Rozha One',serif">#RAGHAVKIMEHAK</p><h2 style="font-size:34px">Er. Mehak &amp; Er. Raghav</h2><p class="sub">With joy, we invite you</p>
+  ${evs().filter(e=>!e.private).map(e=>`<div class="ev"><b>${esc(e.title)}</b><div>${dLong(e.date)}${e.time?' · '+t12(e.time):''}</div><div class="sub" style="margin:0">${esc(e.venue||'')}</div>${e.dress?`<div class="sub" style="margin:0">Dress: ${esc(e.dress)}</div>`:''}</div>`).join('')}
+  <p class="sub" style="margin-top:12px">Programme &amp; maps: ${esc(location.host)}/guest</p></div>`}
+ else if(K==='duties'){h=evs().map(e=>`<div class="page"><h2>${esc(e.title)}</h2><p class="sub">${dLong(e.date)}${e.time?' · '+t12(e.time):''}${e.end?' to '+t12(e.end):''} · ${esc(e.venue||'')}</p>
+  ${(e.duties||[]).length?tbl(['Job','Person','✓'],e.duties.map(x=>[x.job,x.who,''])):'<p class="sub">No duties listed — add them on the Schedule page.</p>'}${e.notes?`<p>${esc(e.notes)}</p>`:''}</div>`).join('')||'<p>No functions yet.</p>'}
+ else if(K==='drivers'){const V=Store.get('vehicles').items||[];const by={};V.forEach(v=>(by[v.name]||=[]).push(v));
+  h=Object.entries(by).map(([n,trips])=>{const t0=trips[0];return `<div class="page"><h2>${esc(n)}</h2><p class="sub">Driver: ${esc(t0.driver||'—')} ${t0.phone?'· '+esc(t0.phone):''} ${t0.seats?'· '+esc(t0.seats)+' seats':''}</p>
+   ${tbl(['Date','Time','From','To','Who / notes'],trips.sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).map(v=>[dLong(v.date),v.time?t12(v.time):'',v.from,v.to,v.notes]))}
+   <p class="sub">Contact for help: Raghav / Nandini</p></div>`}).join('')||'<p>No vehicles yet — add trips on the Vehicles page.</p>'}
+ else if(K==='guests'){const G=(Store.get('guests').items||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  h=`<h2>Guest list</h2><p class="sub">${G.length} families · ${G.filter(g=>g.rsvp==='yes').reduce((s,g)=>s+(+g.count||0),0)} people coming</p>`+tbl(['Family','Town','People','RSVP','Room','Phone','✓'],G.map(g=>[g.name,g.town,g.count,g.rsvp==='yes'?'Coming':g.rsvp==='no'?'Not coming':'Pending',g.room||'',g.phone,'']))}
+ else if(K==='rooms'){const R=Store.get('rooms').rooms||{};const keys=Object.keys(R).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  h=`<h2>Aggarwal Sadan — room list</h2><p class="sub">Booked 10–13 Dec 2026</p>`+tbl(['Room','Family','People','Stay','Phone','In','Out'],keys.map(k=>{const a=R[k];return [k==='HALL'?'Hall':k,a.party,(a.guests||[]).length||a.count||'',a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'',a.phone,a.status==='in'||a.status==='out'?'✓':'',a.status==='out'?'✓':'']}))}
+ $('#out').innerHTML=h}
+document.addEventListener('click',e=>{const k=e.target.closest('[data-k]');if(k){K=k.dataset.k;history.replaceState(null,'','?k='+K);render()}});
+$('#go').addEventListener('click',()=>window.print());
+Store.on('change',render);Store.on('status',render);render();
+</script>
+</body>
+</html>

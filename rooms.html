@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -67,7 +67,7 @@
 
 <script type="module">
 import { Store } from '/assets/store.js';
-import '/assets/shell.js';
+import { undoMark } from '/assets/shell.js';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -171,7 +171,7 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!Store.canEdit())r
  S.rooms[id]={party:$('#fParty').value.trim(),guests:guests(),count:+$('#fCount').value||0,phone:$('#fPhone').value.trim(),
   inD:$('#fIn').value,outD:$('#fOut').value,status:$('#fStat').dataset.val,notes:$('#fNotes').value.trim(),...(prev.guestId?{guestId:prev.guestId}:{})};
  syncGuest(id,S.rooms[id]);close();commit()});
-$('#clr').addEventListener('click',()=>{const id=cur,a=S.rooms[id];delete S.rooms[id];syncGuest(id,{...a,vacated:true});close();commit()});
+$('#clr').addEventListener('click',()=>{undoMark('rooms','guests');const id=cur,a=S.rooms[id];delete S.rooms[id];syncGuest(id,{...a,vacated:true});close();commit()});
 $('#print').addEventListener('click',()=>{F.night='all';F.q='';render();window.print()});
 
 async function copy(txt,btn){const o=btn.textContent;

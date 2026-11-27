@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -75,7 +75,7 @@
 
 <script type="module">
 import { Store } from '/assets/store.js';
-import { ask } from '/assets/shell.js';
+import { ask, undoMark } from '/assets/shell.js';
 import { $, esc, seg, modal, today, dd, t12, mapLink, dLong } from '/assets/ui.js';
 const STATUS=[['planned','Planned'],['done','Done'],['postponed','Postponed'],['cancelled','Cancelled']];
 let S=Store.get('schedule'), F='all', cur=null;
@@ -129,7 +129,7 @@ document.addEventListener('click',async e=>{
  if(a==='more'){open_.has(ev.id)?open_.delete(ev.id):open_.add(ev.id);render();return}
  if(a==='edit')open(ev.id);
  else if(a==='dup'){const c={...structuredClone(ev),id:Store.newId(),title:ev.title+' (copy)',status:'planned'};S.events.push(c);commit();open(c.id)}
- else if(a==='del'){if(await ask(`Delete “${ev.title}”?`,'Delete')){S.events=S.events.filter(x=>x!==ev);commit()}}
+ else if(a==='del'){if(undoMark('schedule')){S.events=S.events.filter(x=>x!==ev);commit()}}
  else{ev.status=(ev.status===a?'planned':a);commit()}});
 $('#cancel').addEventListener('click',dlg.close);
 $('#frm').addEventListener('submit',e=>{e.preventDefault();
@@ -138,7 +138,7 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();
  if(!v.title||!v.date)return;S.events||=[];
  if(cur)Object.assign(find(cur),v);else S.events.push({id:Store.newId(),...v});
  dlg.close();commit()});
-$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();if(await ask('Delete this event?','Delete')){S.events=S.events.filter(x=>x.id!==id);commit()}});
+$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();if(undoMark('schedule')){S.events=S.events.filter(x=>x.id!==id);commit()}});
 Store.on('change',()=>{S=Store.get('schedule');render()});
 Store.on('status',render);
 render();

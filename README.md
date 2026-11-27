@@ -18,7 +18,8 @@ Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 - `/shopping` Shopping list (admins only) — costs flow into Budget
 - `/budget` Budget & payments (admins only)
 - `/shagun` Shagun & gifts register (admins only)
-- `/admins` Add or remove admins
+- `/admins` Add or remove admins · Backup (Excel / JSON) · Restore
+- `/print` Print sheets: guest programme card, duty lists, driver sheets, guest list, room list
 - `/guest` Public programme page for guests
 - `/debug` Diagnostics if saving fails
 
@@ -28,6 +29,11 @@ Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 - More admins are added on the **Admins** page (stored in Firestore `config/admins`). No code change needed.
 - Everyone else (signed in or not) is **view only** and never receives sensitive data: phone numbers and notes are kept in separate admin-only documents (`<section>__p`); Contacts, Messages, Tasks, Shopping, Budget and Shagun are admin-only.
 - **Install:** Android/Chrome shows an "Install app" button; on iPhone use Share → Add to Home Screen.
+
+## On phones
+- Bottom tabs: Home, Today, Guests, Rooms, Schedule; everything else under **More**.
+- Deleting shows **Undo** for 10 seconds.
+- Guests → **Bulk add**: paste one family per line (name, town, phone, people).
 
 ## How saving works
 - **Autosave:** every change saves to Firebase by itself within a second.

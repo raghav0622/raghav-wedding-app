@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -25,7 +25,7 @@ button{font:700 15px system-ui;min-height:44px;padding:0 18px;border-radius:10px
 <body>
 <h1>Diagnostics</h1>
 <p>Checks each step needed for saving. Take a screenshot of this page and send it.</p>
-<button id="go" type="button">Run checks</button><button id="sin" type="button" hidden>Sign in with Google</button>
+<button id="go" type="button">Run checks</button><button id="sin" type="button" hidden>Sign in with Google</button><button id="cp" type="button">Copy report</button><a href="/" style="margin-left:6px">Back to app</a>
 <ol id="out"></ol>
 <script type="module">
 import { firebaseConfig } from '/assets/firebase-config.js';
@@ -39,6 +39,9 @@ let fb=null;
 
 async function run(){
  out.textContent='';
+ const r00=row('This phone');
+ let pend=[];try{const c=JSON.parse(localStorage.getItem('raghavkimehak:v3')||'{}');pend=Object.keys(c).filter(k=>c[k]&&c[k].dirty)}catch(e){}
+ r00.ok(`online: ${navigator.onLine} · unsaved on this phone: ${pend.length?pend.join(', '):'none'} · app installed: ${matchMedia('(display-mode: standalone)').matches} · offline helper: ${navigator.serviceWorker&&navigator.serviceWorker.controller?'on':'off'}\n${navigator.userAgent}`);
  const r0=row('App version & config');
  r0.ok(`page: ${location.host} · projectId: ${firebaseConfig.projectId||'(empty)'} · authDomain: ${firebaseConfig.authDomain||'(empty)'}`);
  const r1=row('Load Firebase SDK');
@@ -66,12 +69,15 @@ async function run(){
  catch(e){r6.bad(errText(e)+hint(e))}
 }
 function hint(e){const c=errText(e);
+ if(/unauthorized-domain/i.test(c))return '\n→ Firebase → Authentication → Settings → Authorized domains → add '+location.host;
  if(/permission/i.test(c))return '\n→ Rules: publish firestore.rules in Firebase console, and make sure this email is an admin.';
  if(/not.?found|does not exist/i.test(c))return '\n→ Firestore database (default) is not created. Firebase console → Firestore Database → Create database.';
  if(/timed out|unavailable|offline/i.test(c))return '\n→ Could not reach Firestore. Usually the database is not created yet, or the network blocks it.';
  return ''}
 document.getElementById('go').addEventListener('click',run);
-document.getElementById('sin').addEventListener('click',async()=>{try{await fb.au.signInWithPopup(fb.auth,new fb.au.GoogleAuthProvider());run()}catch(e){alert(errText(e))}});
+document.getElementById('cp').addEventListener('click',async e=>{const t=[...out.querySelectorAll('li')].map(li=>`${li.firstChild.textContent} ${li.querySelector('b').textContent}: ${li.querySelector('code').textContent}`).join('\n');
+ try{await navigator.clipboard.writeText('Wedding planner diagnostics '+new Date().toLocaleString('en-IN')+'\n'+t);e.target.textContent='Copied — paste it in chat'}catch(x){e.target.textContent='Copy blocked — take a screenshot'}});
+document.getElementById('sin').addEventListener('click',async()=>{try{await fb.au.signInWithPopup(fb.auth,new fb.au.GoogleAuthProvider());run()}catch(e){const r=row('Sign-in');r.bad(errText(e)+(String(e.code).includes('unauthorized-domain')?'\n→ Firebase → Authentication → Settings → Authorized domains → add '+location.host:''))}});
 run();
 </script>
 </body>

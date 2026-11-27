@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -54,7 +54,7 @@
 
 <script type="module">
 import { Store } from '/assets/store.js';
-import { ask } from '/assets/shell.js';
+import { ask, undoMark } from '/assets/shell.js';
 import { $, esc, modal, phoneBtns, today, dd, t12, qParam } from '/assets/ui.js';
 let V=Store.get('vehicles'), F='upcoming', Q=qParam(), cur=null;
 $('#q').value=Q;
@@ -98,7 +98,7 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();
  if(!v.name||!v.date)return;V.items||=[];
  if(cur)Object.assign(V.items.find(x=>x.id===cur),v);else V.items.push({id:Store.newId(),done:false,...v});
  dlg.close();commit()});
-$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();if(await ask('Delete this trip?','Delete')){V.items=V.items.filter(x=>x.id!==id);commit()}});
+$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();if(undoMark('vehicles')){V.items=V.items.filter(x=>x.id!==id);commit()}});
 Store.on('change',()=>{V=Store.get('vehicles');render()});
 Store.on('status',()=>{V=Store.get('vehicles');render()});
 render();

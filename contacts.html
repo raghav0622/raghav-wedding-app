@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -66,7 +66,7 @@
 
 <script type="module">
 import { Store } from '/assets/store.js';
-import { ask } from '/assets/shell.js';
+import { ask, undoMark } from '/assets/shell.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICON={call:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>',
@@ -113,7 +113,7 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();
  if(cur)Object.assign(C.items.find(x=>x.id===cur),v);else C.items.push({id:Store.newId(),...v});
  close();commit()});
 $('#del').addEventListener('click',async()=>{const id=cur;close();
- if(await ask('Delete this contact?','Delete')){C.items=C.items.filter(x=>x.id!==id);commit()}});
+ if(undoMark('contacts')){C.items=C.items.filter(x=>x.id!==id);commit()}});
 Store.on('change',()=>{C=Store.get('contacts');render()});
 Store.on('status',render);
 render();

@@ -13,6 +13,7 @@ const KEY = 'raghavkimehak:v3';
 const PRIVATE = { guests: ['phone', 'notes'], rooms: ['phone', 'notes'], arrivals: ['phone', 'notes'], vehicles: ['phone'] };
 const BASE = ['rooms', 'tasks', 'schedule', 'contacts', 'guests', 'arrivals', 'budget', 'shagun', 'vehicles', 'shopping'];
 const SECTIONS = [...BASE, ...Object.keys(PRIVATE).map(s => s + '__p')];
+export const DATA_SECTIONS = BASE;
 // Admins (signed in with Google) can change everything and see all private data.
 // Everyone else - signed in or not - can only view the public parts.
 // OWNERS are permanent admins (also hard-coded in firestore.rules).
@@ -99,6 +100,8 @@ export const Store = {
     if (this.canSync()) { clearTimeout(timer); setState('saving'); timer = setTimeout(() => this.flush(), SAVE_DELAY); }
     else emit('status');
   },
+  // set + tell every page to redraw (used by Undo and Restore)
+  replace(s, data) { this.set(s, data); emit('change'); },
   state() { return state; },
   error() { return lastError; },
   pending() { return SECTIONS.some(s => cache[s]?.dirty); },

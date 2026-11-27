@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -34,11 +34,23 @@
     <button class="btn" type="submit">Add admin</button>
   </form>
   <p class="note" id="msg">Changes here apply straight away. Owners can't be removed.</p>
+
+  <h2 style="margin-top:32px">Backup</h2>
+  <p class="note" style="margin-top:0">Download everything — guests, rooms, arrivals, vehicles, schedule, contacts, tasks, shopping, budget, shagun and messages — including phone numbers. Keep the file private.</p>
+  <div class="row" style="flex-wrap:wrap">
+    <button class="btn" id="bxl" type="button">Download Excel</button>
+    <button class="btn ghost" id="bjs" type="button">Download backup file (.json)</button>
+  </div>
+  <h2 style="margin-top:28px">Restore</h2>
+  <p class="note" style="margin-top:0">Load a .json backup made above. It replaces the current data for everyone (you can Undo right after).</p>
+  <label class="btn warn" style="cursor:pointer;width:max-content">Choose backup file<input type="file" id="rjs" accept=".json,application/json" hidden></label>
+  <p class="note" id="bmsg"></p>
 </main>
 
 <script type="module">
-import { Store, OWNERS } from '/assets/store.js';
-import { ask } from '/assets/shell.js';
+import { Store, OWNERS, DATA_SECTIONS } from '/assets/store.js';
+import { ask, undoMark } from '/assets/shell.js';
+import { download, today } from '/assets/ui.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(){
@@ -51,6 +63,29 @@ $('#add').addEventListener('submit',async e=>{e.preventDefault();const v=$('#em'
  await setList([...Store.extraAdmins(),v]);$('#em').value=''});
 document.addEventListener('click',async e=>{const r=e.target.closest('[data-r]');if(!r)return;
  if(await ask(`Remove ${r.dataset.r} as admin? They will become view-only.`,'Remove'))await setList(Store.extraAdmins().filter(x=>x!==r.dataset.r))});
+// ---- backup / restore ----
+const LABEL={guests:'Guests',rooms:'Rooms',arrivals:'Arrivals',vehicles:'Vehicles',schedule:'Schedule',contacts:'Contacts',tasks:'Tasks',shopping:'Shopping',budget:'Budget',shagun:'Shagun'};
+function allData(){const d={exportedAt:new Date().toISOString(),by:Store.email()};DATA_SECTIONS.forEach(s=>d[s]=Store.get(s));d.messages=Store.messages();return d}
+const flat=v=>Array.isArray(v)?v.map(x=>typeof x==='object'?Object.values(x).filter(Boolean).join(' — '):x).join('; '):v&&typeof v==='object'?JSON.stringify(v):v;
+function rows(s,d){
+ if(s==='rooms')return Object.entries(d.rooms||{}).map(([k,a])=>({room:k,...a,guests:(a.guests||[]).join(', ')}));
+ if(s==='schedule')return (d.events||[]).map(e=>({...e,duties:(e.duties||[]).map(x=>x.job+(x.who?' — '+x.who:'')).join('; ')}));
+ return (d.items||[]).map(x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,flat(v)])));
+}
+function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((res,rej)=>{const sc=document.createElement('script');
+ sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=()=>res(window.XLSX);sc.onerror=()=>rej(new Error('Could not load the Excel tool — check internet'));document.head.appendChild(sc)})}
+$('#bxl').addEventListener('click',async()=>{$('#bmsg').textContent='Preparing Excel…';
+ try{const X=await loadXLSX(),wb=X.utils.book_new(),d=allData();
+  DATA_SECTIONS.forEach(s=>{const r=rows(s,d[s]);X.utils.book_append_sheet(wb,X.utils.json_to_sheet(r.length?r:[{note:'empty'}]),LABEL[s]||s)});
+  X.utils.book_append_sheet(wb,X.utils.json_to_sheet(d.messages.length?d.messages.map(m=>({at:m.at,by:m.by,text:m.text,pinned:!!m.pinned})):[{note:'empty'}]),'Messages');
+  X.writeFile(wb,`wedding-planner-${today()}.xlsx`);$('#bmsg').textContent='Excel downloaded.'}
+ catch(e){$('#bmsg').textContent=e.message}});
+$('#bjs').addEventListener('click',()=>{download(`wedding-planner-backup-${today()}.json`,JSON.stringify(allData(),null,1),'application/json');$('#bmsg').textContent='Backup file downloaded.'});
+$('#rjs').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ let d;try{d=JSON.parse(await f.text())}catch(x){$('#bmsg').textContent='That is not a backup file.';return}
+ const found=DATA_SECTIONS.filter(s=>d[s]);if(!found.length){$('#bmsg').textContent='No planner data found in that file.';return}
+ if(!await ask(`Restore ${found.map(s=>LABEL[s]||s).join(', ')} from ${d.exportedAt?new Date(d.exportedAt).toLocaleString('en-IN'):'this file'}? This replaces the current data for everyone.`,'Restore'))return;
+ undoMark(...found);found.forEach(s=>Store.replace(s,d[s]));$('#bmsg').textContent='Restored. Messages are not restored (they stay as they are).'});
 Store.on('change',render);
 render();
 </script>
