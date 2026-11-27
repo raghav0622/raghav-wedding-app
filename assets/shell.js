@@ -44,13 +44,14 @@ setTimeout(loadedNow, 8000);
 const nav = document.createElement('nav');
 nav.className = 'navbar navbar-dark app-nav sticky-top navbar-expand-lg';
 nav.innerHTML = `<div class="container-fluid px-3 gap-2 flex-nowrap">
-  <a class="navbar-brand me-0 me-lg-3" href="/">#RAGHAVKIMEHAK</a>
+  <a class="navbar-brand me-0 me-lg-3" href="/"><span class="hk">#<b>RAGHAV</b><i>ki</i><b>MEHAK</b></span></a>
   <ul class="navbar-nav d-none d-lg-flex flex-row flex-wrap gap-1 me-auto" id="links"></ul>
   <div class="d-flex align-items-center gap-2 ms-auto" style="min-width:0">
     <span class="sync-dot off" id="dot"></span><span class="sync-msg" id="syncMsg" aria-live="polite"></span>
     <button class="btn btn-gold btn-sm" id="retry" type="button" hidden>Retry</button>
     <button class="btn btn-outline-light btn-nav d-none d-lg-inline-flex" id="install" type="button" hidden><i class="bi bi-download"></i>Install</button>
-    <span class="user-chip" id="who" hidden></span>
+    <div class="user-wrap"><button class="user-chip" id="who" type="button" hidden aria-haspopup="menu" aria-expanded="false"></button>
+      <div class="user-menu" id="umenu" role="menu" hidden></div></div>
     <button class="btn btn-outline-light btn-nav" id="auth" type="button"><i class="bi bi-google"></i><span>Sign in</span></button>
   </div></div>`;
 document.body.prepend(nav);
@@ -64,7 +65,7 @@ try {
     splash = document.createElement('div'); splash.id = 'splash'; splash.setAttribute('aria-hidden', 'true');
     splash.innerHTML = PHOTOS.map(p => `<div class="ph" style="background-image:url('${p}')"></div>`).join('') +
       '<div class="stack"><div class="card-ph">' + PHOTOS.map(p => `<img src="${p.replace('.jpg', '-1080.jpg')}" alt="" decoding="async">`).join('') + '</div>' +
-      '<div class="txt"><div class="tag">#RAGHAVKIMEHAK</div><h1>Raghav &amp; Mehak</h1><div class="when">9 – 12 December 2026 · Sri Ganganagar</div><div class="bar"><i></i></div></div></div>';
+      '<div class="txt"><div class="tag"><span class="hk">#<b>RAGHAV</b><i>ki</i><b>MEHAK</b></span></div><h1>Raghav &amp; Mehak</h1><div class="when">9 – 12 December 2026 · Sri Ganganagar</div><div class="bar"><i></i></div></div></div>';
     document.body.prepend(splash);
     const ph = [...splash.querySelectorAll('.ph')], fr = [...splash.querySelectorAll('.card-ph img')];
     let k = Math.floor(Math.random() * ph.length);
@@ -111,7 +112,7 @@ function drawLinks() {
 const adminOnly = document.body.hasAttribute('data-admin-only');
 // Rooms and Checklists are kept separately for each side. Show whose list this is;
 // the super admin gets a switch between the two.
-const SIDED_PAGE = ['/rooms', '/checklists'].includes(here);
+const SIDED_PAGE = ['/rooms', '/checklists', '/contacts'].includes(here);
 let dsEl = null;
 function drawDataSide(adm, canSwitch) {
   if (!SIDED_PAGE) return;
@@ -184,7 +185,7 @@ function status() {
   drawDataSide(adm, adm && !adminSide(u.email));
   document.body.classList.toggle('viewonly', !edit);
   document.body.classList.toggle('can-edit', edit);
-  $('#auth').hidden = !cloud;   // also hidden while loading
+  $('#auth').hidden = !cloud || !!u;          // signed in: sign out lives in the user menu
   $('#auth').querySelector('span').textContent = u ? 'Sign out' : 'Sign in'; $('#auth').setAttribute('aria-label', u ? 'Sign out' : 'Sign in with Google'); $('#auth').title = u ? 'Sign out' : 'Sign in';
   drawWho(u, edit);
   $('#auth').querySelector('i').className = u ? 'bi bi-box-arrow-right' : 'bi bi-google';
@@ -301,7 +302,7 @@ let updating = false;
 function updateNow() {
   if (updating) return; updating = true;
   const o = document.createElement('div'); o.className = 'update-ov'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'updT');
-  o.innerHTML = `<div class="update-card"><div class="side-ask-tag">#RAGHAVKIMEHAK</div><i class="bi bi-stars"></i>
+  o.innerHTML = `<div class="update-card"><div class="side-ask-tag"><span class="hk">#<b>RAGHAV</b><i>ki</i><b>MEHAK</b></span></div><i class="bi bi-stars"></i>
     <h2 id="updT">New version available</h2><p>The app has been updated. Refresh to keep using it — your changes are saved first.</p>
     <button class="btn btn-gold btn-lg w-100" type="button"><i class="bi bi-arrow-clockwise"></i>Update now</button><small>Updating automatically in <b>10</b>s</small></div>`;
   document.body.appendChild(o); document.body.style.overflow = 'hidden';
@@ -356,8 +357,8 @@ addEventListener('online', () => { notice('Back online', null, 2500); if (Store.
 
 // ---------- Activity accordion (admins only): who did what on this page ----------
 const LOG_SECTIONS = { '/': null, '/today': null, '/schedule': ['schedule'], '/rooms': ['rooms'], '/checklists': ['checklists'],
-  '/contacts': ['contacts'], '/messages': ['messages'], '/admins': ['admins', 'rooms', 'rooms_b', 'schedule', 'contacts', 'checklists', 'checklists_b'] };
-const SECTION_NAME = { rooms: 'Rooms', schedule: 'Schedule', rooms_b: "Rooms (bride's side)", contacts: 'Contacts', checklists: 'Checklists', checklists_b: "Checklists (bride's side)", messages: 'Messages', admins: 'Admins' };
+  '/contacts': ['contacts'], '/messages': ['messages'], '/admins': ['admins', 'rooms', 'rooms_b', 'schedule', 'contacts', 'contacts_b', 'checklists', 'checklists_b'] };
+const SECTION_NAME = { rooms: 'Rooms', schedule: 'Schedule', rooms_b: "Rooms (bride's side)", contacts: 'Contacts', contacts_b: "Contacts (bride's side)", checklists: 'Checklists', checklists_b: "Checklists (bride's side)", messages: 'Messages', admins: 'Admins' };
 const mainEl = document.querySelector('main');
 let actLimit = 30;
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' hr ago';
@@ -419,14 +420,18 @@ function drawWho(u, edit) {
   const role = !edit ? 'Viewer' : side === '' ? 'Super admin' : side === 'bride' ? "Bride's side" : "Groom's side";
   const cls = !edit ? 'v' : side === '' ? 's' : side === 'bride' ? 'b' : 'g';
   const av = u.photoURL ? `<img src="${u.photoURL.replace(/"/g, '')}" alt="" referrerpolicy="no-referrer">` : `<b>${(name[0] || '?').toUpperCase()}</b>`;
-  const html = `<span class="av">${av}</span><span class="nm">${name.replace(/[<>&"]/g, '')}<small class="${cls}">${role}</small></span>`;
+  const html = `<span class="av">${av}</span><span class="nm">${name.replace(/[<>&"]/g, '')}<small class="${cls}">${role}</small></span><i class="bi bi-chevron-down caret"></i>`;
   if (el.innerHTML !== html) el.innerHTML = html;
+  const safe = v => String(v || '').replace(/[<>&"]/g, '');
+  const menu = `<div class="um-head"><span class="av">${av}</span><div><b>${safe(u.displayName || name)}</b><span>${safe(u.email)}</span><small class="${cls}">${role}</small></div></div>
+    <button type="button" class="um-item danger" role="menuitem" data-um="out"><i class="bi bi-box-arrow-right"></i>Sign out</button>`;
+  if ($('#umenu').innerHTML !== menu) $('#umenu').innerHTML = menu;
   el.hidden = false; el.title = `${u.email} · ${role}`;
 }
 
 // ---------- full-screen loader while switching pages ----------
 const rov = document.createElement('div'); rov.className = 'route-ov'; rov.setAttribute('aria-hidden', 'true');
-rov.innerHTML = '<div class="ro-card"><div class="ro-ring"><span>R&amp;M</span></div><div class="ro-tag">#RAGHAVKIMEHAK</div><div class="ro-dots"><i></i><i></i><i></i></div></div>';
+rov.innerHTML = '<div class="ro-card"><div class="ro-ring"><span>R<i class="rk">ki</i>M</span></div><div class="ro-tag"><span class="hk">#<b>RAGHAV</b><i>ki</i><b>MEHAK</b></span></div><div class="ro-dots"><i></i><i></i><i></i></div></div>';
 document.body.appendChild(rov);
 let navFlag = false; try { navFlag = sessionStorage.getItem('mr-nav') === '1'; sessionStorage.removeItem('mr-nav'); } catch (e) {}
 if (navFlag && !reduce) {                       // arriving from another page: start covered, then reveal
@@ -450,3 +455,13 @@ Store.on('status', () => {
   try { if (sessionStorage.getItem('mr-hi') === u.email) return; sessionStorage.setItem('mr-hi', u.email); } catch (e) { return; }
   notice(`Signed in as ${(u.displayName || u.email)}${Store.canEdit() ? '' : ' — view only'}`, null, 3000);
 });
+
+// user menu (tap the chip)
+{
+  const chip = $('#who'), menu = $('#umenu');
+  const close = () => { menu.hidden = true; menu.classList.remove('show'); chip.setAttribute('aria-expanded', 'false'); };
+  chip.addEventListener('click', e => { e.stopPropagation(); if (!menu.hidden) return close(); menu.hidden = false; requestAnimationFrame(() => menu.classList.add('show')); chip.setAttribute('aria-expanded', 'true'); });
+  menu.addEventListener('click', e => { const b = e.target.closest('[data-um]'); if (!b) return; close(); if (b.dataset.um === 'out') $('#auth').click(); });
+  document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('.user-wrap')) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { close(); chip.focus(); } });
+}

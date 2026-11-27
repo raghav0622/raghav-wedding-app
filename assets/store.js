@@ -15,8 +15,8 @@ const KEY = 'raghavkimehak:v3';
 const PRIVATE = { rooms: ['phone', 'notes'], rooms_b: ['phone', 'notes'], schedule: ['nek', 'duties', 'notes'] };
 // Rooms and Checklists are kept separately for each side: "rooms" / "checklists" = groom's side,
 // "rooms_b" / "checklists_b" = bride's side. Pages just ask for "rooms" and get their own side's copy.
-export const SIDED = ['rooms', 'checklists'];
-const BASE = ['rooms', 'rooms_b', 'schedule', 'contacts', 'checklists', 'checklists_b'];
+export const SIDED = ['rooms', 'checklists', 'contacts'];
+const BASE = ['rooms', 'rooms_b', 'schedule', 'contacts', 'contacts_b', 'checklists', 'checklists_b'];
 // schedule private fields (nek, duties, notes) and family-only functions are split by the function's side:
 // schedule__p = joint functions (all admins), schedule__pg = groom's side, schedule__pb = bride's side
 const SCHED_P = ['schedule__p', 'schedule__pg', 'schedule__pb'];
@@ -34,10 +34,10 @@ export const SUPER_ADMIN = 'iamraghavgoyal@gmail.com';
 export const BRIDE_ADMINS = ['mehakmitruka@gmail.com'];
 export const adminSide = email => { email = (email || '').toLowerCase(); return email === SUPER_ADMIN ? '' : BRIDE_ADMINS.includes(email) ? 'bride' : 'groom'; };
 // documents only one side may read (must match firestore.rules)
-export const BRIDE_ONLY = s => /^(rooms|checklists)_b(__p)?$/.test(s) || s === 'schedule__pb';
-export const GROOM_ONLY = s => /^(rooms|checklists)(__p)?$/.test(s) || s === 'schedule__pg';
+export const BRIDE_ONLY = s => /^(rooms|checklists|contacts)_b(__p)?$/.test(s) || s === 'schedule__pb';
+export const GROOM_ONLY = s => /^(rooms|checklists|contacts)(__p)?$/.test(s) || s === 'schedule__pg';
 // sections only admins can read (must match privateSection() in firestore.rules)
-const ADMIN_ONLY = ['rooms', 'rooms_b', 'contacts', 'checklists', 'checklists_b', 'rooms__p', 'rooms_b__p', ...SCHED_P];
+const ADMIN_ONLY = ['rooms', 'rooms_b', 'contacts', 'contacts_b', 'checklists', 'checklists_b', 'rooms__p', 'rooms_b__p', ...SCHED_P];
 // where the records live inside each section with private fields
 const recs = (s, d) => s.startsWith('rooms') ? Object.entries(d.rooms || {}) : ((s === 'schedule' ? d.events : s.startsWith('checklists') ? d.lists : d.items) || []).map(x => [x.id, x]);
 const SAVE_DELAY = 700;         // ms after the last change
@@ -46,6 +46,7 @@ const DEFAULTS = {
   rooms: () => ({ rooms: {}, cap: {} }),
   rooms_b: () => ({ rooms: {}, cap: {}, venues: [], side: 'bride' }),   // bride's side starts empty: no built-in venue
   checklists_b: () => ({ lists: [] }),
+  contacts_b: () => ({ items: [] }),
   contacts: () => ({ items: [] }),
   checklists: () => ({ lists: [] }),
   schedule: () => ({ events: [] }),
@@ -186,10 +187,15 @@ export const Store = {
     }
     // one-time fixes to saved data (each runs once, then is remembered in rooms.fixes)
     const R = this.get('rooms', true), fixes = R.fixes || [];
-    if (!fixes.includes('swap-210-211')) {      // Aggarwal Sadan: 210 and 211 were the wrong way round
-      for (const m of [R.rooms ||= {}, R.cap ||= {}]) { const a = m['210'], b = m['211']; delete m['210']; delete m['211']; if (a !== undefined) m['211'] = a; if (b !== undefined) m['210'] = b; }
-      R.fixes = [...fixes, 'swap-210-211']; this.set('rooms', R, { raw: true });
+    // Aggarwal Sadan rooms that were the wrong way round: swap their bookings (phones/notes follow, as they are keyed by room)
+    const SWAPS = [['210', '211'], ['208', '209']];
+    let changedR = false;
+    for (const [x, y] of SWAPS) {
+      const tag = `swap-${x}-${y}`; if (fixes.includes(tag)) continue;
+      for (const m of [R.rooms ||= {}, R.cap ||= {}]) { const a = m[x], b = m[y]; delete m[x]; delete m[y]; if (a !== undefined) m[y] = a; if (b !== undefined) m[x] = b; }
+      fixes.push(tag); changedR = true;
     }
+    if (changedR) { R.fixes = fixes; this.set('rooms', R, { raw: true }); }
   },
   hasPrivate(s, d) { if (s === 'schedule' && (d.events || []).some(e => e.private)) return true; return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
   set(s, data, opts = {}) {
@@ -432,7 +438,7 @@ export const Store = {
   async _moveOldLogs() {
     try {
       const { fs, db } = fb;
-      const snap = await fs.getDocs(fs.query(fs.collection(db, 'log'), fs.where('section', 'in', ['rooms', 'rooms_b', 'checklists', 'checklists_b']), fs.limit(400)));
+      const snap = await fs.getDocs(fs.query(fs.collection(db, 'log'), fs.where('section', 'in', ['rooms', 'rooms_b', 'checklists', 'checklists_b', 'contacts', 'contacts_b']), fs.limit(400)));
       for (const d of snap.docs) {
         const x = d.data(), col = /_b$/.test(x.section) ? 'log_b' : 'log_g';
         await fs.addDoc(fs.collection(db, col), { ...x, uid: user.uid });
@@ -443,25 +449,26 @@ export const Store = {
 
   // ---- message board ----
   messages() { return (cache._messages || []).slice(); },
-  async post(text) {
+  // side: 'both' (everyone), 'groom' or 'bride' (shown to that side only)
+  async post(text, side = 'both') {
     if (!this.canEdit()) throw new Error('View only');
     if (this.mode !== 'local') { await authReady; if (!this.canEdit()) throw new Error('View only'); }
-    const m = { text, by: this.who(), uid: user?.uid || 'local', at: new Date().toISOString() };
-    this.log('messages', [`posted a message: “${text.length > 80 ? text.slice(0, 80) + '…' : text}”`]);
+    const m = { text, side, by: this.who(), uid: user?.uid || 'local', at: new Date().toISOString() };
+    this.log('messages', [`posted a message: “${text.length > 80 ? text.slice(0, 80) + '…' : text}”`], side);
     if (this.canSync()) { const { fs, db } = fb; await fs.addDoc(fs.collection(db, 'messages'), m); return; }
     m.id = id(); cache._messages = [m, ...(cache._messages || [])]; writeCache(); emit('change');
   },
   async pinMessage(mid, pinned) {
     if (this.mode !== 'local') await authReady;
     if (!this.canEdit()) return;
-    { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`${pinned ? 'pinned' : 'unpinned'} the message “${String(m?.text || '').slice(0, 60)}”`]); }
+    { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`${pinned ? 'pinned' : 'unpinned'} the message “${String(m?.text || '').slice(0, 60)}”`], m?.side); }
     if (this.canSync()) { const { fs, db } = fb; await fs.updateDoc(fs.doc(db, 'messages', mid), { pinned: !!pinned }); return; }
     const m = (cache._messages || []).find(x => x.id === mid); if (m) m.pinned = !!pinned; writeCache(); emit('change');
   },
   async removeMessage(mid) {
     if (this.mode !== 'local') await authReady;
     if (!this.canEdit()) return;
-    { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`deleted the message “${String(m?.text || '').slice(0, 60)}”`]); }
+    { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`deleted the message “${String(m?.text || '').slice(0, 60)}”`], m?.side); }
     if (this.canSync()) { const { fs, db } = fb; await fs.deleteDoc(fs.doc(db, 'messages', mid)); return; }
     cache._messages = (cache._messages || []).filter(m => m.id !== mid); writeCache(); emit('change');
   },

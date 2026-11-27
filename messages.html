@@ -8,7 +8,8 @@
 <script>document.documentElement.dataset.bsTheme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
-<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="R&amp;M Wedding">
@@ -34,6 +35,7 @@
 <main hidden class="container page" style="max-width:760px">
   <form class="card p-3 mb-3" id="post" autocomplete="off">
     <textarea id="txt" class="form-control mb-2" rows="3" maxlength="2000" placeholder="Write a message — e.g. Halwai arriving 7 AM on 11 Dec" aria-label="Message"></textarea>
+    <div class="mb-2"><span class="small text-mute d-block mb-1">Who should see it</span><div class="seg" id="mSide"></div></div>
     <div class="d-flex justify-content-between align-items-center"><span class="small text-mute" id="pmsg"></span><button class="btn btn-primary" type="submit"><i class="bi bi-send"></i>Post</button></div>
   </form>
   <div class="d-grid gap-2 anim" id="board"></div>
@@ -41,17 +43,21 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import { ask } from '/assets/shell.js';
-import { $, esc, busy } from '/assets/ui.js';
+import { $, esc, busy, seg, sideOk, sideLocked, getSide, sideBadge } from '/assets/ui.js';
+const SL={both:'Both sides',groom:"Groom's side",bride:"Bride's side"};
+let mSide='';
+function drawSide(){const own=sideLocked()?getSide():'';const opts=own?['both',own]:['both','groom','bride'];if(!opts.includes(mSide))mSide=own||'both';seg($('#mSide'),opts.map(k=>[k,SL[k]]),mSide)}
+$('#mSide').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)mSide=b.dataset.v});
 const when=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
-function render(){const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
- $('#board').innerHTML=M.length?M.map(m=>`<div class="msg ${Store.mine(m)?'me':''} ${m.pinned?'pin':''}"><div class="d-flex justify-content-between gap-2 small"><b>${m.pinned?'<span class="pill w"><i class="bi bi-pin-angle-fill"></i> Pinned</span> ':''}${esc(m.by)}</b><span class="text-mute">${when(m.at)}</span></div><p>${esc(m.text)}</p>
+function render(){drawSide();const M=Store.messages().filter(m=>sideOk(m)).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
+ $('#board').innerHTML=M.length?M.map(m=>`<div class="msg ${Store.mine(m)?'me':''} ${m.pinned?'pin':''}"><div class="d-flex justify-content-between gap-2 small"><b>${m.pinned?'<span class="pill w"><i class="bi bi-pin-angle-fill"></i> Pinned</span> ':''}${esc(m.by)}${m.side==='groom'?' <span class="pill side-g">Groom\'s side</span>':m.side==='bride'?' <span class="pill side-b">Bride\'s side</span>':''}</b><span class="text-mute">${when(m.at)}</span></div><p>${esc(m.text)}</p>
   ${Store.canEdit()?`<div class="mt-2"><button class="act" type="button" data-p="${esc(m.id)}" data-v="${m.pinned?'':'1'}">${m.pinned?'Unpin':'Pin to top'}</button><button class="act" type="button" data-x="${esc(m.id)}">Delete</button></div>`:''}</div>`).join('')
   :'<p class="empty">No messages yet.</p>'}
 $('#post').addEventListener('submit',e=>{e.preventDefault();const t=$('#txt').value.trim();if(!t)return;
- busy($('#post button[type=submit]'),async()=>{try{await Store.post(t);$('#txt').value='';$('#pmsg').textContent=''}catch(err){$('#pmsg').textContent='Could not post: '+(err.code||err.message)}})});
+ busy($('#post button[type=submit]'),async()=>{try{await Store.post(t,$('#mSide').dataset.val||mSide||'both');$('#txt').value='';$('#pmsg').textContent=''}catch(err){$('#pmsg').textContent='Could not post: '+(err.code||err.message)}})});
 document.addEventListener('click',async e=>{const p=e.target.closest('[data-p]');if(p){try{await Store.pinMessage(p.dataset.p,!!p.dataset.v)}catch(err){}return}
  const x=e.target.closest('[data-x]');if(!x)return;if(await ask('Delete this message for everyone?','Delete')){try{await Store.removeMessage(x.dataset.x)}catch(err){}}});
-Store.on('change',render);Store.on('status',render);render();
+Store.on('change',render);Store.on('status',render);addEventListener('sidechange',render);render();
 </script>
 </body>
 </html>

@@ -4,10 +4,10 @@ rules_version = '2';
 // Who can see what
 // - Everyone (signed in or not): the public programme (schedule) and messages. Nothing else.
 //   Family-only functions, nek/shagun, duties and notes are NOT in the public programme.
-// - Admins: everything joint — contacts, joint functions' private details, the admins list, the shared activity log.
-// - Groom's side admins only: Aggarwal Sadan rooms (rooms), groom checklists, groom functions' private details,
+// - Admins: everything joint — joint functions' private details, the admins list, the shared activity log.
+// - Groom's side admins only: Aggarwal Sadan rooms (rooms), groom checklists, groom contacts, groom functions' private details,
 //   groom activity log (log_g).
-// - Bride's side admins only: bride rooms (rooms_b), bride checklists, bride functions' private details,
+// - Bride's side admins only: bride rooms (rooms_b), bride checklists, bride contacts, bride functions' private details,
 //   bride activity log (log_b).
 // - Super admin: both sides.
 // - Only admins can change anything, and only on the side(s) they can see.
@@ -36,8 +36,8 @@ service cloud.firestore {
     function groomSide() { return admin() && !brideAdmin(); }        // includes the super admin
     function brideSide() { return brideAdmin() || superAdmin(); }
 
-    function brideOnly(s) { return s in ['rooms_b', 'rooms_b__p', 'checklists_b', 'checklists_b__p', 'schedule__pb']; }
-    function groomOnly(s) { return s in ['rooms', 'rooms__p', 'checklists', 'checklists__p', 'schedule__pg']; }
+    function brideOnly(s) { return s in ['rooms_b', 'rooms_b__p', 'checklists_b', 'checklists_b__p', 'contacts_b', 'contacts_b__p', 'schedule__pb']; }
+    function groomOnly(s) { return s in ['rooms', 'rooms__p', 'checklists', 'checklists__p', 'contacts', 'contacts__p', 'schedule__pg']; }
     // the only documents anyone may read without being an admin
     function isPublic(s) { return s == 'schedule'; }
     function canRead(s) {
@@ -79,15 +79,19 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // messages are announcements shown on Home, each for 'both' sides, 'groom' or 'bride'.
+    // Admins can only post / pin / delete for their own side (or both).
+    function sideOk(side) { return side == 'both' || (side == 'groom' && groomSide()) || (side == 'bride' && brideSide()); }
     match /messages/{id} {
       allow read: if true;
       allow create: if admin()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.text is string
-        && request.resource.data.text.size() <= 2000;
-      allow update: if admin()
+        && request.resource.data.text.size() <= 2000
+        && sideOk(request.resource.data.get('side', 'both'));
+      allow update: if admin() && sideOk(resource.data.get('side', 'both'))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned']);
-      allow delete: if admin();
+      allow delete: if admin() && sideOk(resource.data.get('side', 'both'));
     }
     // everything else: closed
   }

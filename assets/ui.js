@@ -175,7 +175,7 @@ export function setSide(v) {
   window.dispatchEvent(new CustomEvent('sidechange', { detail: v }));
 }
 // family-only functions are hidden from guests (admins always have a side setting or see all)
-export const sideOk = (e, side = getSide()) => (!e.private || !!forced || allowAll) && (!side || side === 'all' || !e.side || e.side === 'both' || e.side === side);
+export const sideOk = (e, side = getSide()) => (!e.private || !!forced || allowAll) && (side === 'all' || !e.side || e.side === 'both' || (!!side && e.side === side));   // no side chosen yet: joint things only
 export const sideLabel = s => s === 'groom' ? "Groom's side" : s === 'bride' ? "Bride's side" : s === 'all' ? 'Everything' : '';
 // small "Showing: Groom's side · change" button
 export const sideBadge = () => { const s = getSide();
@@ -192,7 +192,7 @@ export function askSide(force = false) {
     el.setAttribute('data-bs-backdrop', 'static'); el.setAttribute('aria-labelledby', 'sideAskT');
     el.innerHTML = `<div class="modal-dialog modal-dialog-centered sheet"><div class="modal-content side-ask">
       <div class="modal-body p-4 text-center">
-        <div class="side-ask-tag">#RAGHAVKIMEHAK</div>
+        <div class="side-ask-tag"><span class="hk">#<b>RAGHAV</b><i>ki</i><b>MEHAK</b></span></div>
         <h2 class="modal-title mb-1" id="sideAskT">Welcome! Which side are you from?</h2>
         <p class="text-mute mb-4">We'll show you the functions for your side. You can change this any time.</p>
         <div class="d-grid gap-3">

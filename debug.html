@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
-<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="R&amp;M Wedding">
@@ -69,9 +70,9 @@ async function run(){
   const side=adminSide(u.email);   // '' = super admin
   const may=s=>BRIDE_ONLY(s)?(side!=='groom'):GROOM_ONLY(s)?(side!=='bride'):true;
   const NAME={schedule:'Programme (public)',schedule__p:'Joint functions: nek, duties, notes',schedule__pg:"Groom's functions: nek, duties, notes, family-only",schedule__pb:"Bride's functions: nek, duties, notes, family-only",
-   rooms:'Aggarwal Sadan rooms (groom)',rooms__p:'Groom room phones & notes',rooms_b:"Bride's rooms",rooms_b__p:"Bride's room phones & notes",checklists:'Groom checklists',checklists_b:"Bride's checklists",contacts:'Contacts',log:'Activity (joint)',log_g:'Activity (groom)',log_b:'Activity (bride)'};
+   rooms:'Aggarwal Sadan rooms (groom)',rooms__p:'Groom room phones & notes',rooms_b:"Bride's rooms",rooms_b__p:"Bride's room phones & notes",checklists:'Groom checklists',checklists_b:"Bride's checklists",contacts:'Groom contacts',contacts_b:"Bride's contacts",log:'Activity (joint)',log_g:'Activity (groom)',log_b:'Activity (bride)'};
   const lines=[];let bad=0;
-  for(const s of ['schedule','schedule__p','schedule__pg','schedule__pb','rooms','rooms__p','rooms_b','rooms_b__p','checklists','checklists_b','contacts','log','log_g','log_b']){
+  for(const s of ['schedule','schedule__p','schedule__pg','schedule__pb','rooms','rooms__p','rooms_b','rooms_b__p','checklists','checklists_b','contacts','contacts_b','log','log_g','log_b']){
    const exp=s==='log_g'?side!=='bride':s==='log_b'?side!=='groom':may(s);
    let got;
    try{ if(s.startsWith('log'))await timeout(fs.getDocs(fs.query(fs.collection(db,s),fs.limit(1))),15000,'read'); else await timeout(fs.getDocFromServer(fs.doc(db,'planner',s)),15000,'read'); got=true }
