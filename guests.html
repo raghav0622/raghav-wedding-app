@@ -57,7 +57,9 @@ import { $, esc, seg, multi, multiVal, modal, phoneBtns, dShort } from '/assets/
 const ROOMS=['101','102','103','104','105','106','107','108','109','110','HALL','201','202','203','204','205','206','207','208','209','210'];
 const BEDS={'101':'','102':'2+1','103':'2+1','104':'1+1','105':'1+1','106':'2+1','107':'2+1','108':'2+2','109':'2+1','110':'2+2+2','HALL':'','201':'2+1','202':'2+1','203':'2+1','204':'1+1','205':'1+1','206':'2+1','207':'2+1','208':'2+2','209':'2+1','210':'2+2+2'};
 const rLabel=r=>r==='HALL'?"Hall 20'×20'":r==='101'?'101 Office':r;
-const DATES=['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13','2026-12-14'];
+// Aggarwal Sadan is booked 10 Dec (check-in) to 13 Dec (check-out)
+const DATES=['2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
+const clampD=(d,def)=>!d?def:d<DATES[0]?DATES[0]:d>DATES[DATES.length-1]?DATES[DATES.length-1]:d;
 const RSVP=[['pending','Pending'],['yes','Coming'],['no','Not coming']];
 let G=Store.get('guests'), R=Store.get('rooms'), F='all', Q='', cur=null;
 const dlg=modal($('#ov'));
@@ -89,7 +91,7 @@ function open(id){if(!Store.canEdit())return;cur=id;R=Store.get('rooms');const g
  $('#gName').value=g.name||'';$('#gTown').value=g.town||'';$('#gPhone').value=g.phone||'';$('#gCount').value=g.count||1;$('#gNotes').value=g.notes||'';
  $('#gRoom').innerHTML=roomOptions(id);$('#gRoom').value=g.room||'';
  const opt=DATES.map(d=>`<option value="${d}">${dShort(d)}</option>`).join('');$('#gIn').innerHTML=opt;$('#gOut').innerHTML=opt;
- $('#gIn').value=g.inD||'2026-12-09';$('#gOut').value=g.outD||'2026-12-13';
+ $('#gIn').value=clampD(g.inD,'2026-12-10');$('#gOut').value=clampD(g.outD,'2026-12-13');
  seg($('#gRsvp'),RSVP,g.rsvp||'pending');multi($('#gFns'),fns(),g.fns||[]);
  $('#del').style.visibility=id?'visible':'hidden';$('#gWarn').textContent='';dlg.open();$('#gName').focus()}
 

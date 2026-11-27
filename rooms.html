@@ -19,7 +19,7 @@
 <body>
 <header class="band top">
   <h1>Aggarwal Sadan · guest room allotment</h1>
-  <p class="sub">Padampur bypass road, Sri Ganganagar · Carnival &amp; Bhaat 11 Dec · wedding 12 Dec 2026</p>
+  <p class="sub">Booked 10–13 Dec 2026 · Padampur bypass road, Sri Ganganagar · Carnival &amp; Bhaat 11 Dec · wedding 12 Dec</p>
   <div class="stats" id="stats"></div>
 </header>
 
@@ -79,9 +79,11 @@ const FLOORS=[
   right:[R('206','2+1'),R('207','2+1'),R('208','2+2'),R('209','2+1'),R('210','2+2+2'),null]}];
 const ALL=FLOORS.flatMap(f=>[...f.left,...f.right]).filter(Boolean);
 const BY=Object.fromEntries(ALL.map(r=>[r.id,r]));
-const DATES=['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13','2026-12-14'];
+// Aggarwal Sadan is booked 10 Dec (check-in) to 13 Dec (check-out)
+const DATES=['2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
+const clampD=(d,def)=>!d?def:d<DATES[0]?DATES[0]:d>DATES[DATES.length-1]?DATES[DATES.length-1]:d;
 const dl=d=>+d.split('-')[2]+' Dec';
-const NIGHTS=['all','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12'];
+const NIGHTS=['all','2026-12-10','2026-12-11','2026-12-12'];
 const STATS=[['reserved','Reserved'],['in','Checked in']];
 let S=Store.get('rooms'), F={night:'all',q:''}, cur=null;
 Store.on('change',()=>{S=Store.get('rooms');render()});
@@ -128,7 +130,7 @@ function open(id){
  $('#fParty').value=a.party||'';$('#fGuests').value=(a.guests||[]).join('\n');$('#fPhone').value=a.phone||'';$('#fNotes').value=a.notes||'';
  $('#fCap').value=capOf(id)||'';
  const opt=DATES.map(d=>`<option value="${d}">${dl(d)}</option>`).join('');$('#fIn').innerHTML=opt;$('#fOut').innerHTML=opt;
- $('#fIn').value=a.inD||'2026-12-09';$('#fOut').value=a.outD||'2026-12-13';
+ $('#fIn').value=clampD(a.inD,'2026-12-10');$('#fOut').value=clampD(a.outD,'2026-12-13');
 seg($('#fStat'),STATS,a.status||'reserved');
  $('#clr').style.visibility=S.rooms[id]?'visible':'hidden';check();
  const ro=!Store.canEdit();$('#frm').querySelectorAll('input,textarea,select,.seg .chip').forEach(x=>x.disabled=ro);
