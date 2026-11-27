@@ -9,12 +9,12 @@ Built with Bootstrap 5.3 + Bootstrap Icons + NProgress (CDN), no build step.
 - `/today` Today board: now/next, functions, check-ins, tasks, checklists, morning WhatsApp summary
 - `/schedule` Timeline: add/edit, duties, nek/rasam list (who performs, shagun ₹, remarks — admins only), mark done / postpone / cancel / duplicate, maps
 - `/rooms` (admins only) Rooms across venues: Aggarwal Sadan floor plan (10–13 Dec, fixed) + add other venues with their own room lists: floor plan, desk check-in/out, WhatsApp room details, print
-- `/checklists` General checklists with starters
+- `/checklists` (admins only) General checklists with starters
 - `/contacts` · `/messages` · `/tasks` (admins only)
 - `/print` Programme card, duty lists, room list
 - `/admins` Admins, Excel/JSON backup, restore
 - `/guest` Public programme page for guests
-- `/debug` Diagnostics
+- `/debug` (admins only) Diagnostics
 
 ## Who can do what
 - **Login is optional.** Without signing in the app is in view mode.

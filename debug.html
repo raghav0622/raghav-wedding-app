@@ -24,11 +24,12 @@ button{font:700 15px system-ui;min-height:44px;padding:0 18px;border-radius:10px
 </head>
 <body>
 <h1>Diagnostics</h1>
-<p>Checks each step needed for saving. Take a screenshot of this page and send it.</p>
+<p>Admins only. Checks each step needed for saving — tap Copy report and send it.</p>
 <button id="go" type="button">Run checks</button><button id="sin" type="button" hidden>Sign in with Google</button><button id="cp" type="button">Copy report</button><a href="/" style="margin-left:6px">Back to app</a>
 <ol id="out"></ol>
 <script type="module">
 import { firebaseConfig } from '/assets/firebase-config.js';
+import { OWNERS } from '/assets/store.js';
 const SDK='https://www.gstatic.com/firebasejs/10.14.1/';
 const out=document.getElementById('out');
 function row(title){const li=document.createElement('li');li.innerHTML='<span class="wait">…</span><div><b></b><code></code></div>';li.querySelector('b').textContent=title;out.appendChild(li);
@@ -39,11 +40,6 @@ let fb=null;
 
 async function run(){
  out.textContent='';
- const r00=row('This phone');
- let pend=[];try{const c=JSON.parse(localStorage.getItem('raghavkimehak:v3')||'{}');pend=Object.keys(c).filter(k=>c[k]&&c[k].dirty)}catch(e){}
- r00.ok(`online: ${navigator.onLine} · unsaved on this phone: ${pend.length?pend.join(', '):'none'} · app installed: ${matchMedia('(display-mode: standalone)').matches} · offline helper: ${navigator.serviceWorker&&navigator.serviceWorker.controller?'on':'off'}\n${navigator.userAgent}`);
- const r0=row('App version & config');
- r0.ok(`page: ${location.host} · projectId: ${firebaseConfig.projectId||'(empty)'} · authDomain: ${firebaseConfig.authDomain||'(empty)'}`);
  const r1=row('Load Firebase SDK');
  try{
   const [app,fs,au]=await timeout(Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-firestore.js'),import(SDK+'firebase-auth.js')]),15000,'SDK load');
@@ -52,8 +48,16 @@ async function run(){
  }catch(e){r1.bad(errText(e));return}
  const r2=row('Google sign-in');
  const u=await new Promise(res=>{const un=fb.au.onAuthStateChanged(fb.auth,x=>{un();res(x)})});
- if(!u){r2.bad('Not signed in. Tap "Sign in with Google" above, then Run checks again.');document.getElementById('sin').hidden=false;return}
- r2.ok(`${u.email} · email verified: ${u.emailVerified}`);
+ if(!u){r2.bad('Not signed in. Tap "Sign in with Google" above (admins only), then Run checks again.');document.getElementById('sin').hidden=false;return}
+ // admins only: owners (from store.js) + extra admins saved in Firestore
+ let extra=[];try{const s=await fb.fs.getDocFromServer(fb.fs.doc(fb.db,'config','admins'));extra=s.exists()?(s.data().emails||[]):[]}catch(e){}
+ if(![...OWNERS,...extra].includes((u.email||'').toLowerCase())){r2.bad('This account is not an admin. This page is for admins only.');return}
+ r2.ok('signed in as an admin');
+ const r00=row('This phone');
+ let pend=[];try{const c=JSON.parse(localStorage.getItem('raghavkimehak:v3')||'{}');pend=Object.keys(c).filter(k=>c[k]&&c[k].dirty)}catch(e){}
+ r00.ok(`online: ${navigator.onLine} · unsaved on this phone: ${pend.length?pend.join(', '):'none'} · app installed: ${matchMedia('(display-mode: standalone)').matches} · offline helper: ${navigator.serviceWorker&&navigator.serviceWorker.controller?'on':'off'}\n${navigator.userAgent}`);
+ const r0=row('App version & config');
+ r0.ok(`page: ${location.host} · projectId: ${firebaseConfig.projectId||'(empty)'} · authDomain: ${firebaseConfig.authDomain||'(empty)'}`);
  const {fs,db}=fb;
  const r3=row('Read config/admins');
  try{const s=await timeout(fs.getDocFromServer(fs.doc(db,'config','admins')),15000,'read');r3.ok(s.exists()?'extra admins: '+JSON.stringify(s.data().emails):'no extra admins doc yet (fine)')}

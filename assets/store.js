@@ -22,7 +22,7 @@ export const DATA_SECTIONS = BASE;
 // More admins are added from the Admins page and stored in Firestore at config/admins.
 export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com'];
 // sections only admins can read (must match privateSection() in firestore.rules)
-const ADMIN_ONLY = ['rooms', 'tasks', 'contacts', ...Object.keys(PRIVATE).map(s => s + '__p')];
+const ADMIN_ONLY = ['rooms', 'tasks', 'contacts', 'checklists', ...Object.keys(PRIVATE).map(s => s + '__p')];
 // where the records live inside each section with private fields
 const recs = (s, d) => s === 'rooms' ? Object.entries(d.rooms || {}) : ((s === 'schedule' ? d.events : s === 'checklists' ? d.lists : d.items) || []).map(x => [x.id, x]);
 const SAVE_DELAY = 700;         // ms after the last change
@@ -280,7 +280,13 @@ export const Store = {
     try { await au.signInWithPopup(auth, p); }
     catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') await au.signInWithRedirect(auth, p); else throw e; }
   },
-  async signOut() { await this.flush(); await fb.au.signOut(fb.auth); },
+  // Try briefly to send unsaved changes, then sign out no matter what
+  // (anything not sent stays on this phone and goes out at the next admin sign-in).
+  async signOut() {
+    clearTimeout(timer);
+    try { await Promise.race([this.flush(), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+    await fb.au.signOut(fb.auth);
+  },
 
   // ---- admins ----
   async setAdmins(list) {

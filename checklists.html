@@ -37,9 +37,9 @@
 .items .done .tx{text-decoration:line-through;color:var(--bs-secondary-color)}
 </style>
 </head>
-<body>
+<body data-admin-only>
 <header class="hero"><div class="container"><h1>Checklists</h1><p class="lead" id="sum">Anything to tick off — bags to pack, things to carry, jobs before leaving.</p></div></header>
-<main class="container page">
+<main hidden class="container page">
   <form class="card p-3 mb-3 edit-only" id="newl" autocomplete="off">
     <div class="row g-2"><div class="col-md-6"><input id="lName" class="form-control" placeholder="New checklist — e.g. Jaimala bag" aria-label="Checklist name" required></div>
     <div class="col-7 col-md-4"><select id="lFn" class="form-select" aria-label="For function"></select></div>

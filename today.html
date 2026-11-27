@@ -87,7 +87,7 @@ function render(){
   boxes.push(box('list-check','Tasks due','/tasks',Tk.map(t=>li(t.due<D?'Late':'Due',esc(t.title),[t.to?nameOf(t.to):t.who,t.fn].filter(Boolean).map(esc).join(' · '),'',qb('task',t.id,'Done',false))),'Nothing due.'));
  }
  const CL=(Store.get('checklists').lists||[]).filter(l=>(l.items||[]).some(i=>!i.done)&&(!l.fn||ev.some(e=>e.title===l.fn)));
- boxes.push(box('ui-checks','Checklists','/checklists',CL.map(l=>{const it=l.items||[];return li(`${it.filter(i=>i.done).length}/${it.length}`,esc(l.name),l.fn?esc(l.fn):'')}),'All checklists done.'));
+ if(admin)boxes.push(box('ui-checks','Checklists','/checklists',CL.map(l=>{const it=l.items||[];return li(`${it.filter(i=>i.done).length}/${it.length}`,esc(l.name),l.fn?esc(l.fn):'')}),'All checklists done.'));
  $('#grid').innerHTML=boxes.join('');
  if(admin&&document.activeElement!==$('#txt'))summary();
 }

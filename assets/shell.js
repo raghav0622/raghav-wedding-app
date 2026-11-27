@@ -9,7 +9,7 @@ const PAGES = [
   { href: '/', label: 'Home', icon: 'house-heart', tab: 1 },
   { href: '/today', label: 'Today', icon: 'calendar-day', tab: 1 },
   { href: '/schedule', label: 'Schedule', icon: 'clock-history', tab: 1 },
-  { href: '/checklists', label: 'Checklists', icon: 'ui-checks', tab: 1 },
+  { href: '/checklists', label: 'Checklists', icon: 'ui-checks', tab: 1, admin: true },
   { href: '/rooms', label: 'Rooms', icon: 'building', tab: 1, admin: true },
   { href: '/contacts', label: 'Contacts', icon: 'person-lines-fill', admin: true },
   { href: '/messages', label: 'Messages', icon: 'chat-heart', admin: true },
@@ -17,7 +17,7 @@ const PAGES = [
   { href: '/print', label: 'Print', icon: 'printer', admin: true },
   { href: '/admins', label: 'Admins & backup', icon: 'shield-lock', admin: true },
   { href: '/guest', label: 'Guest page', icon: 'envelope-heart' },
-  { href: '/debug', label: 'Diagnostics', icon: 'activity' },
+  { href: '/debug', label: 'Diagnostics', icon: 'activity', admin: true },
 ];
 const PHOTOS = ['/img/couple-1.jpg', '/img/couple-2.jpg', '/img/couple-3.jpg'];
 let installEvt = null;
