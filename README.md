@@ -25,7 +25,7 @@ Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 
 ## One-time setup
 1. **Firebase** (console.firebase.google.com)
-   - Create a project → add a **Web app** → copy its config into `assets/firebase-config.js`.
+   - Project `wedding-3dd04` (config already in `assets/firebase-config.js`).
    - Build → **Firestore Database** → Create database (production mode, region asia-south1).
    - Build → **Authentication** → Sign-in method → enable **Google**.
    - Authentication → Settings → **Authorized domains** → add your Vercel domain (e.g. `raghav-wedding-app.vercel.app`).
