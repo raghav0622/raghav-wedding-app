@@ -308,3 +308,50 @@ body:not(.can-edit) .edit-only{display:none!important}
 .side-opt b{display:block;font:400 22px/1.1 "Rozha One",serif}
 .side-opt small{color:var(--bs-secondary-color)}
 .pill.side-g{background:var(--tint-mari);color:#8a5a00}.pill.side-b{background:var(--tint-rani);color:var(--rani)}
+
+/* ================= touch feel & fluid motion ================= */
+:root{--spring:cubic-bezier(.2,.9,.25,1.15);--glide:cubic-bezier(.2,.8,.2,1)}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+a,button,.btn,.chip,input,select,textarea,label{touch-action:manipulation}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+/* ripple */
+.rpl-host{overflow:hidden;isolation:isolate}
+.rpl{position:absolute;border-radius:50%;background:currentColor;opacity:.16;transform:scale(0);pointer-events:none;z-index:0;animation:rpl .6s var(--glide) forwards}
+@keyframes rpl{to{transform:scale(1);opacity:0}}
+/* press: everything you can tap gives way under your finger */
+.cell:not(.lob),.ecard,.list-group-item-action,a.list-group-item,.more-grid a,.side-opt,a.card,.tile,.act-row,.install-card .btn,.glance>*{transition:transform .22s var(--spring),box-shadow .25s,background-color .2s,border-color .2s}
+.pressing.cell,.pressing.list-group-item,.pressing.side-opt,.pressing.card,.pressing.tile,.more-grid a.pressing,.glance>.pressing,.pressing.act-row{transform:scale(.97)}
+.btn.pressing,.chip.pressing{transform:scale(.95)}
+.tabbar .pressing i{transform:scale(.86)}
+@media (hover:hover){
+  .cell:not(.lob):hover,a.card:hover,.tile:hover,.more-grid a:hover,.glance>a:hover{transform:translateY(-2px);box-shadow:0 10px 28px #2a0f221f}
+  .btn-gold:hover,.btn-primary:hover{box-shadow:0 8px 20px #2a0f2233;transform:translateY(-1px)}
+}
+/* richer buttons */
+.btn-gold{background-image:linear-gradient(135deg,#ffd86b,#f4b52a);border:0;box-shadow:0 4px 14px #f4b52a40}
+.btn-primary{box-shadow:0 4px 14px #2a0f2230}
+/* glass top bar */
+.app-nav{background:color-mix(in srgb,var(--plum) 88%,transparent)!important;backdrop-filter:saturate(160%) blur(16px);-webkit-backdrop-filter:saturate(160%) blur(16px)}
+/* the active tab pill glides to the new tab when you switch pages */
+.tabbar .active i{view-transition-name:tabpill}
+::view-transition-group(tabpill){animation-duration:.42s;animation-timing-function:var(--spring)}
+::view-transition-group(topbar),::view-transition-group(tabbar){animation:none}
+::view-transition-old(root){animation:vt-out .16s ease both}
+::view-transition-new(root){animation:vt-in .34s var(--glide) both}
+/* sheets feel springy and can be dragged */
+@media (max-width:575.98px){
+  .modal.fade .modal-dialog.sheet{transition:transform .42s var(--spring)}
+  .modal-dialog.sheet .modal-content::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--bs-border-color);margin:8px auto 0}
+}
+.offcanvas-bottom{transition:transform .42s var(--spring)!important}
+.modal-backdrop.show{opacity:.45;backdrop-filter:blur(3px)}
+/* soft reveal on first open */
+.rv{opacity:0;transform:translateY(14px) scale(.985)}
+.rv.in{opacity:1;transform:none;transition:opacity .5s var(--glide) var(--d,0ms),transform .6s var(--spring) var(--d,0ms)}
+.rv.in.pressing{transform:scale(.97);transition-delay:0ms}
+/* inputs: smooth focus */
+.form-control,.form-select{transition:border-color .2s,box-shadow .25s,background-color .2s}
+.form-control:focus,.form-select:focus{box-shadow:0 0 0 4px #f4b52a33;border-color:var(--mari)}
+.form-check-input{transition:background-color .2s,transform .2s var(--spring)}
+.form-check-input:checked{animation:tick .3s var(--spring)}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}.rpl{display:none}.tabbar .active i{view-transition-name:none}}

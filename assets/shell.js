@@ -5,6 +5,7 @@
 // A page whose <body> has data-admin-only is blocked for view-only people.
 import { Store, adminSide } from './store.js';
 import { askSide, getSide, setForcedSide, sideLocked } from './ui.js';
+import './touch.js';
 
 const PAGES = [
   { href: '/', label: 'Home', icon: 'house-heart', tab: 1 },
