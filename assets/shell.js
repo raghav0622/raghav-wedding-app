@@ -145,15 +145,16 @@ let wasSaving = false;
 function status() {
   const cloud = Store.mode === 'cloud', u = Store.user(), edit = Store.canEdit();
   document.body.classList.toggle('viewonly', !edit);
-  $('#auth').hidden = !cloud;
+  document.body.classList.toggle('can-edit', edit);
+  $('#auth').hidden = !cloud;   // also hidden while loading
   $('#auth').querySelector('span').textContent = u ? 'Sign out' : 'Sign in';
   $('#auth').querySelector('i').className = u ? 'bi bi-box-arrow-right' : 'bi bi-google';
   $('#retry').hidden = !(cloud && u && Store.state() === 'error');
   drawLinks();
   const main = document.querySelector('main');
   if (adminOnly && main) {
+    main.hidden = !edit;                       // never show an admin page until an admin is confirmed
     const blocked = Store.ready() && !edit;
-    main.hidden = blocked;
     if (blocked && !block.isConnected) main.after(block);
     if (!blocked) block.remove();
   }
@@ -161,6 +162,8 @@ function status() {
   const saving = cloud && edit && st === 'saving';
   if (NP()) { if (saving && !wasSaving) NP().start(); if (!saving && wasSaving) NP().done(); }
   wasSaving = saving;
+  if (Store.mode === 'pending') return msg('Loading…', 'off');
+  if (Store.mode === 'offline') return msg('Offline — view only', 'err');
   if (!cloud) return msg('On this device', 'off');
   if (st === 'error' && u) return msg('Not saved — ' + Store.error(), 'err');
   if (!u || !edit) return msg('View only', 'off');

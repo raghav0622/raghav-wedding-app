@@ -96,7 +96,9 @@ function why(err) {
 function fail(err) { console.error('[planner]', err); setState('error', why(err)); }
 
 export const Store = {
-  mode: 'local',
+  // 'pending' = Firebase configured but not started yet: view mode until sign-in is confirmed.
+  // 'local' = no Firebase configured (device-only, full editing). 'offline' = Firebase failed to load: view cached data only.
+  mode: (firebaseConfig && firebaseConfig.apiKey) ? 'pending' : 'local',
   newId: id,
   on(ev, f) { (listeners[ev] ||= []).push(f); },
   get(s) {
@@ -151,7 +153,7 @@ export const Store = {
       fb = { db: fs.getFirestore(a), auth: au.getAuth(a), fs, au };
       this.mode = 'cloud';
       au.onAuthStateChanged(fb.auth, u => this._onUser(u));
-    } catch (e) { this.mode = 'local'; ready = true; emit('error', e); }
+    } catch (e) { this.mode = 'offline'; ready = true; emit('error', e); }
     emit('status');
     return this.mode;
   },
