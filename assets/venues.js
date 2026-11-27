@@ -7,9 +7,9 @@ export const AS = {
   floors: [
     { name: 'First block', tag: 'Rooms 101–110', left: [R('105', '1+1'), R('104', '1+1'), R('103', '2+1'), R('102', '2+1'), R('101', '', 'Office'), R('HALL', '', "Hall 20'×20'")],
       right: [R('106', '2+1'), R('107', '2+1'), R('108', '2+2'), R('109', '2+1'), R('110', '2+2+2'), null] },
-    // 11 rooms: 201–206 on the left, 207–211 on the right (211's beds not known yet)
+    // 11 rooms: 201–206 on the left, 207–211 on the right
     { name: 'Second block', tag: 'Rooms 201–211', left: [R('206', '2+1'), R('205', '1+1'), R('204', '1+1'), R('203', '2+1'), R('202', '2+1'), R('201', '2+1')],
-      right: [R('207', '2+1'), R('208', '2+2'), R('209', '2+1'), R('210', '2+2+2'), R('211', ''), null] },
+      right: [R('207', '2+1'), R('208', '2+2'), R('209', '2+1'), R('210', '2+2+2'), R('211', '2+1'), null] },
   ],
 };
 AS.rooms = AS.floors.flatMap(f => [...f.left, ...f.right]).filter(Boolean);
