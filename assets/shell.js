@@ -28,8 +28,11 @@ const NP = () => window.NProgress;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- loaders: shimmer placeholders + top bar until the first data arrives ----------
-if (Store.mode !== 'local') document.body.classList.add('is-loading');
-if (window.NProgress && Store.mode !== 'local') { NProgress.configure({ showSpinner: false, trickleSpeed: 140, minimum: 0.12 }); NProgress.start(); }
+// On later page switches this phone already has the data, so the page shows at once and syncs quietly.
+const warm = Store.warm();
+if (Store.mode !== 'local' && !warm) document.body.classList.add('is-loading');
+if (window.NProgress) NProgress.configure({ showSpinner: false, trickleSpeed: 140, minimum: 0.12 });
+if (window.NProgress && Store.mode !== 'local' && !warm) NProgress.start();
 function loadedNow() { if (!document.body.classList.contains('is-loading')) return; document.body.classList.remove('is-loading'); window.NProgress && NProgress.done(); }
 Store.on('loaded', loadedNow);
 setTimeout(loadedNow, 8000);
@@ -174,7 +177,7 @@ function status() {
   const saving = cloud && edit && st === 'saving';
   if (NP()) { if (saving && !wasSaving) NP().start(); if (!saving && wasSaving) NP().done(); }
   wasSaving = saving;
-  if (Store.mode === 'pending' || (cloud && !Store.loaded())) return msg('Loading…', 'saving');
+  if (Store.mode === 'pending' || (cloud && !Store.loaded())) return msg(warm ? 'Syncing…' : 'Loading…', 'saving');
   if (Store.mode === 'offline') return msg('Offline — view only', 'err');
   if (!cloud) return msg('On this device', 'off');
   if (st === 'error' && u) return msg('Not saved — ' + Store.error(), 'err');
@@ -223,6 +226,34 @@ document.addEventListener('click', e => {
   if (u.origin === location.origin && u.pathname !== location.pathname) NP().start();
 });
 addEventListener('pageshow', () => NP() && NP().done());
+
+// ---------- faster page switches: fetch the other pages ahead of time ----------
+const fetched = new Set([location.pathname]);
+function prefetch(href) {
+  let u; try { u = new URL(href, location.href); } catch (e) { return; }
+  if (u.origin !== location.origin || fetched.has(u.pathname) || /\.(png|jpe?g|json|xlsx|pdf)$/i.test(u.pathname)) return;
+  fetched.add(u.pathname);
+  const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u.pathname; document.head.appendChild(l);
+}
+['touchstart', 'mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => { const a = e.target.closest && e.target.closest('a[href]'); if (a) prefetch(a.href); }, { passive: true }));
+// after the page settles, warm up the main tabs too
+(window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => visible().forEach(p => prefetch(p.href)));
+
+// ---------- remember where you were on each page (back / tab switches land in the same spot) ----------
+const SCROLL = 'mr-scroll:' + location.pathname;
+addEventListener('pagehide', () => { try { sessionStorage.setItem(SCROLL, String(Math.round(scrollY))); } catch (e) {} });
+{
+  let y = 0; try { y = +sessionStorage.getItem(SCROLL) || 0; } catch (e) {}
+  const nav0 = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  if (y > 0 && nav0 && nav0.type === 'back_forward') {
+    const go = () => scrollTo(0, y);
+    requestAnimationFrame(go); Store.on('loaded', () => requestAnimationFrame(go));
+  }
+}
+
+// ---------- offline / back online ----------
+addEventListener('offline', () => notice("You're offline — changes stay on this phone and save when you're back."));
+addEventListener('online', () => { notice('Back online', null, 2500); if (Store.pending() && Store.canSync()) Store.flush(); });
 
 // ---------- Activity accordion (admins only): who did what on this page ----------
 const LOG_SECTIONS = { '/': null, '/today': null, '/schedule': ['schedule'], '/rooms': ['rooms'], '/checklists': ['checklists'],

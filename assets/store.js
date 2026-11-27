@@ -73,6 +73,21 @@ const entry = s => (cache[s] ||= { data: fresh(s), rev: 0, dirty: false });
 
 let fb = null;             // { db, auth, fs, au }
 let user = null;
+// ---- session: remember who was signed in on this phone, so each page opens straight away
+// (admin pages, edit buttons, cached data) instead of waiting for Google sign-in to be re-checked.
+// Firebase still confirms the sign-in in the background; saving waits for that.
+const SESSION = 'mr-session';
+function readSession() { try { return JSON.parse(localStorage.getItem(SESSION) || 'null'); } catch (e) { return null; } }
+function saveSession(u) {
+  try {
+    if (u) localStorage.setItem(SESSION, JSON.stringify({ uid: u.uid, email: u.email, displayName: u.displayName || '', photoURL: u.photoURL || '' }));
+    else localStorage.removeItem(SESSION);
+  } catch (e) {}
+  document.cookie = `mr-auth=${u ? 1 : 0};path=/;max-age=${60 * 60 * 24 * 60};SameSite=Lax`;
+}
+let provisional = readSession();   // last known user, until Firebase answers
+let authKnown, authReady = new Promise(r => authKnown = r);   // resolves once Firebase has confirmed who is signed in
+let logQueue = [];                 // activity lines made before the sign-in was confirmed
 let ready = false;
 let loaded = false;          // first data from Firebase has arrived
 let waiting = new Set();
@@ -149,14 +164,16 @@ export const Store = {
   state() { return state; },
   error() { return lastError; },
   pending() { return SECTIONS.some(s => cache[s]?.dirty); },
-  user() { return user; },
+  user() { return user || (this.mode !== 'offline' && provisional) || null; },
+  // true when this phone already has data to show (no need for a full loading screen)
+  warm() { return SECTIONS.some(s => (cache[s]?.rev || 0) > 0) || (cache._messages || []).length > 0; },
   ready() { return ready; },
   loaded() { return loaded || this.mode === 'local' || this.mode === 'offline'; },
   canSync() { return this.mode === 'cloud' && !!user; },
-  canEdit() { return this.mode === 'local' || (!!user && this.admins().includes((user.email || '').toLowerCase())); },
+  canEdit() { const u = this.user(); return this.mode === 'local' || (!!u && this.admins().includes((u.email || '').toLowerCase())); },
   admins() { return [...new Set([...OWNERS, ...(cache._admins || [])])]; },
   extraAdmins() { return (cache._admins || []).filter(e => !OWNERS.includes(e)); },
-  who() { return user ? (user.displayName || user.email) : 'Me'; },
+  who() { const u = this.user(); return u ? (u.displayName || u.email) : 'Me'; },
   lastSaved() {
     const e = SECTIONS.map(s => cache[s]).filter(x => x?.updatedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     return e ? { at: e.updatedAt, by: e.updatedBy } : null;
@@ -180,7 +197,7 @@ export const Store = {
 
   async _onUser(u) {
     unsub.forEach(f => f()); unsub = [];
-    user = u;
+    user = u; provisional = null; saveSession(u); authKnown();
     const { fs, db } = fb;
     // admins list first (decides what this person may read). Public parts are readable without signing in.
     if (!u) { cache._admins = []; cache._log = []; for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
@@ -212,6 +229,7 @@ export const Store = {
       cache._messages = snap.docs.map(d => ({ id: d.id, ...d.data() })); writeCache(); emit('change'); got('_messages');
     }, err => { fail(err); got('_messages'); }));
     if (this.pending() && this.canEdit()) this.flush();   // changes made offline / before closing
+    if (logQueue.length && this.canEdit()) { const q = logQueue; logQueue = []; q.forEach(r => fs.addDoc(fs.collection(db, 'log'), { ...r, uid: user.uid, email: (user.email || '').toLowerCase() }).catch(err => console.error('[log]', err))); } else logQueue = [];
   },
 
   _remote(s, snap, force) {
@@ -293,12 +311,14 @@ export const Store = {
   // (anything not sent stays on this phone and goes out at the next admin sign-in).
   async signOut() {
     clearTimeout(timer);
+    if (!fb) { provisional = null; saveSession(null); return; }
     try { await Promise.race([this.flush(), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
     await fb.au.signOut(fb.auth);
   },
 
   // ---- admins ----
   async setAdmins(list) {
+    if (this.mode !== 'local') await authReady;
     if (!this.canEdit()) throw new Error('Only admins can change admins');
     const clean = [...new Set(list.map(e => e.trim().toLowerCase()).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))].filter(e => !OWNERS.includes(e));
     { const old = this.extraAdmins(); this.log('admins', [...clean.filter(e => !old.includes(e)).map(e => `made ${e} an admin`), ...old.filter(e => !clean.includes(e)).map(e => `removed ${e} as admin`)]); }
@@ -310,10 +330,11 @@ export const Store = {
   logs(sections) { const L = cache._log || []; return sections ? L.filter(x => sections.includes(x.section)) : L.slice(); },
   log(section, lines) {
     if (!lines || !lines.length || !this.canEdit()) return;
-    const at = new Date().toISOString(), by = user ? (user.displayName || user.email) : 'You';
-    const rows = lines.map((text, i) => ({ at, by, email: (user?.email || '').toLowerCase(), uid: user?.uid || 'local', section, text, n: i }));
+    const u = this.user(), at = new Date().toISOString(), by = u ? (u.displayName || u.email) : 'You';
+    const rows = lines.map((text, i) => ({ at, by, email: (u?.email || '').toLowerCase(), uid: u?.uid || 'local', section, text, n: i }));
     cache._log = [...rows.slice().reverse().map(r => ({ ...r, id: 'tmp-' + id() })), ...(cache._log || [])].slice(0, 400);
     writeCache(); emit('log');
+    if (!this.canSync() && this.mode !== 'local') { logQueue.push(...rows); return; }
     if (this.canSync()) { const { fs, db } = fb; rows.forEach(r => { try { fs.addDoc(fs.collection(db, 'log'), r).catch(err => console.error('[log]', err)); } catch (err) { console.error('[log]', err); } }); }
   },
 
@@ -321,24 +342,28 @@ export const Store = {
   messages() { return (cache._messages || []).slice(); },
   async post(text) {
     if (!this.canEdit()) throw new Error('View only');
+    if (this.mode !== 'local') { await authReady; if (!this.canEdit()) throw new Error('View only'); }
     const m = { text, by: this.who(), uid: user?.uid || 'local', at: new Date().toISOString() };
     this.log('messages', [`posted a message: “${text.length > 80 ? text.slice(0, 80) + '…' : text}”`]);
     if (this.canSync()) { const { fs, db } = fb; await fs.addDoc(fs.collection(db, 'messages'), m); return; }
     m.id = id(); cache._messages = [m, ...(cache._messages || [])]; writeCache(); emit('change');
   },
   async pinMessage(mid, pinned) {
+    if (this.mode !== 'local') await authReady;
     if (!this.canEdit()) return;
     { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`${pinned ? 'pinned' : 'unpinned'} the message “${String(m?.text || '').slice(0, 60)}”`]); }
     if (this.canSync()) { const { fs, db } = fb; await fs.updateDoc(fs.doc(db, 'messages', mid), { pinned: !!pinned }); return; }
     const m = (cache._messages || []).find(x => x.id === mid); if (m) m.pinned = !!pinned; writeCache(); emit('change');
   },
   async removeMessage(mid) {
+    if (this.mode !== 'local') await authReady;
+    if (!this.canEdit()) return;
     { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`deleted the message “${String(m?.text || '').slice(0, 60)}”`]); }
     if (this.canSync()) { const { fs, db } = fb; await fs.deleteDoc(fs.doc(db, 'messages', mid)); return; }
     cache._messages = (cache._messages || []).filter(m => m.id !== mid); writeCache(); emit('change');
   },
-  mine(m) { return m.uid === (user?.uid || 'local'); },
-  email() { return (user?.email || '').toLowerCase(); },
+  mine(m) { return m.uid === (this.user()?.uid || 'local'); },
+  email() { return (this.user()?.email || '').toLowerCase(); },
 };
 
 // try to save before the page goes away (no "Leave site?" popup)
