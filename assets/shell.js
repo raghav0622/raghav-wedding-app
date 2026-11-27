@@ -4,7 +4,7 @@
 // Add pages to PAGES: `tab` puts it in the phone tab bar, `admin` hides it from view-only people.
 // A page whose <body> has data-admin-only is blocked for view-only people.
 import { Store, adminSide } from './store.js';
-import { askSide, getSide, setForcedSide, sideLocked } from './ui.js';
+import { askSide, getSide, setSide, setForcedSide, sideLocked } from './ui.js';
 import './touch.js';
 
 const PAGES = [
@@ -424,6 +424,11 @@ function drawWho(u, edit) {
   if (el.innerHTML !== html) el.innerHTML = html;
   const safe = v => String(v || '').replace(/[<>&"]/g, '');
   const menu = `<div class="um-head"><span class="av">${av}</span><div><b>${safe(u.displayName || name)}</b><span>${safe(u.email)}</span><small class="${cls}">${role}</small></div></div>
+    ${edit && side === '' ? `<div class="um-label">Show functions for</div><div class="um-seg">${[['groom', "Groom's"], ['bride', "Bride's"], ['all', 'Both']].map(([k, l]) => `<button type="button" data-um="view" data-v="${k}" class="${getSide() === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+    ${edit ? `<a class="um-item" role="menuitem" href="/admins"><i class="bi bi-shield-lock"></i>Admins &amp; backup</a><a class="um-item" role="menuitem" href="/debug"><i class="bi bi-activity"></i>Diagnostics &amp; privacy check</a>` : ''}
+    ${!standalone && installEvt ? '<button type="button" class="um-item" role="menuitem" data-um="install"><i class="bi bi-download"></i>Install app</button>' : ''}
+    <button type="button" class="um-item" role="menuitem" data-um="refresh"><i class="bi bi-arrow-clockwise"></i>Refresh app</button>
+    <div class="um-sep"></div>
     <button type="button" class="um-item danger" role="menuitem" data-um="out"><i class="bi bi-box-arrow-right"></i>Sign out</button>`;
   if ($('#umenu').innerHTML !== menu) $('#umenu').innerHTML = menu;
   el.hidden = false; el.title = `${u.email} · ${role}`;
@@ -461,7 +466,15 @@ Store.on('status', () => {
   const chip = $('#who'), menu = $('#umenu');
   const close = () => { menu.hidden = true; menu.classList.remove('show'); chip.setAttribute('aria-expanded', 'false'); };
   chip.addEventListener('click', e => { e.stopPropagation(); if (!menu.hidden) return close(); menu.hidden = false; requestAnimationFrame(() => menu.classList.add('show')); chip.setAttribute('aria-expanded', 'true'); });
-  menu.addEventListener('click', e => { const b = e.target.closest('[data-um]'); if (!b) return; close(); if (b.dataset.um === 'out') $('#auth').click(); });
-  document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('.user-wrap')) close(); });
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('[data-um]'); if (!b) return;
+    const k = b.dataset.um;
+    if (k === 'view') { setSide(b.dataset.v); status(); return; }      // keep the menu open to show the change
+    close();
+    if (k === 'out') $('#auth').click();
+    else if (k === 'install') install();
+    else if (k === 'refresh') { try { sessionStorage.setItem('mr-splash', '1'); } catch (err) {} navigator.serviceWorker?.getRegistration().then(r => r && r.update()).finally(() => location.reload()); }
+  });
+  document.addEventListener('click', e => { if (!menu.hidden && e.target.isConnected && !e.target.closest('.user-wrap')) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { close(); chip.focus(); } });
 }
