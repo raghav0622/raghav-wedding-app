@@ -52,7 +52,7 @@
 </style>
 </head>
 <body>
-<header class="hero"><div class="container"><h1>Schedule</h1><p class="lead" id="next"></p></div></header>
+<header class="hero"><div class="container"><h1>Schedule</h1><p class="lead" id="next"></p><div class="mt-2" id="sideB"></div></div></header>
 <main class="container page" style="max-width:860px">
   <div class="d-flex align-items-center gap-2 mb-2"><span class="text-mute flex-grow-1" id="count"></span><button class="btn btn-primary edit-only" id="new" type="button"><i class="bi bi-plus-lg"></i>Add event</button></div>
   <div class="chips" id="filters"></div>
@@ -72,6 +72,7 @@
     </div>
     <div class="mb-3"><label class="form-label" for="eVenue">Where</label><input id="eVenue" class="form-control" placeholder="Venue / address"></div>
     <div class="mb-3"><label class="form-label" for="eDress">Dress code</label><input id="eDress" class="form-control" placeholder="e.g. Yellow"></div>
+    <div class="mb-3"><span class="form-label d-block">For</span><div class="seg" id="eSide"></div></div>
     <div class="mb-3"><span class="form-label d-block">Status</span><div class="seg" id="eStatus"></div></div>
     <div class="mb-3"><label class="form-label" for="eDuties">Duties — one per line: job — person</label><textarea id="eDuties" class="form-control" rows="4" placeholder="Food — Sunil&#10;Music — Ankit"></textarea></div>
     <div class="mb-3 p-3 rounded-4" style="background:var(--bs-tertiary-bg)">
@@ -91,7 +92,7 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import { undoMark } from '/assets/shell.js';
-import { $, esc, seg, chips, modal, today, dd, t12, mapLink, dLong } from '/assets/ui.js';
+import { $, esc, seg, chips, modal, today, dd, t12, mapLink, dLong, SIDES, sideOk, sideBadge, getSide } from '/assets/ui.js';
 const STATUS=[['planned','Planned'],['done','Done'],['postponed','Postponed'],['cancelled','Cancelled']];
 let S=Store.get('schedule'), F='all', cur=null;const more=new Set();
 const dlg=modal($('#ov'));
@@ -119,7 +120,8 @@ function nekTot(){const t=readNek();$('#nekTot').textContent=t.length?`${t.lengt
 function addNek(item='',who=''){NEK=readNek();NEK.push({id:Store.newId(),item,who,amt:0,remarks:'',done:false});drawNek();const rows=$('#nekEd').querySelectorAll('.r');rows[rows.length-1]?.querySelector(item?'.a':'.it')?.focus()}
 
 function render(){
- const T=today(),all=sorted(),edit=Store.canEdit();
+ const T=today(),edit=Store.canEdit(),all=sorted().filter(e=>sideOk(e));
+ $('#sideB').innerHTML=sideBadge();
  const ev=all.filter(e=>F==='all'||(F==='today'?e.date===T:F==='upcoming'?e.date>=T&&(e.status||'planned')==='planned':F==='done'?e.status==='done':true));
  const days={};ev.forEach(e=>(days[e.date]||=[]).push(e));
  $('#count').textContent=all.length?`${all.length} ${all.length===1?'event':'events'} · ${all.filter(e=>e.status==='done').length} done`:'';
@@ -131,7 +133,7 @@ function render(){
   <ol class="tl">${list.map(e=>{const st=e.status||'planned',o=more.has(e.id);return `<li class="s-${st}"><span class="tm ${e.time?'':'none'}">${e.time?t12(e.time):'All day'}${e.end?`<small>to ${t12(e.end)}</small>`:''}</span>
    <div class="ecard"><b>${esc(e.title)}</b>
     ${e.venue?`<div class="v">${esc(e.venue)} <a class="fw-semibold text-nowrap" href="${esc(mapLink(e.venue))}" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill"></i> Map</a></div>`:''}
-    <div>${st!=='planned'?`<span class="pill ${st==='done'?'y':st==='cancelled'?'':'n'}">${STATUS.find(s=>s[0]===st)[1]}</span>`:''}${e.dress?`<span class="pill w">Dress: ${esc(e.dress)}</span>`:''}${e.private?'<span class="pill">Family only</span>':''}</div>
+    <div>${st!=='planned'?`<span class="pill ${st==='done'?'y':st==='cancelled'?'':'n'}">${STATUS.find(s=>s[0]===st)[1]}</span>`:''}${e.dress?`<span class="pill w">Dress: ${esc(e.dress)}</span>`:''}${e.side==='groom'?'<span class="pill side-g">Groom\'s side</span>':e.side==='bride'?'<span class="pill side-b">Bride\'s side</span>':''}${e.private?'<span class="pill">Family only</span>':''}</div>
     ${(e.duties||[]).length?`<ul class="duties">${e.duties.map(x=>`<li><i class="bi bi-person-check text-mute"></i> ${esc(x.job)}${x.who?` — <b class="d-inline fs-6">${esc(x.who)}</b>`:''}</li>`).join('')}</ul>`:''}
     ${e.notes?`<div class="small mt-1" style="white-space:pre-line">${esc(e.notes)}</div>`:''}
     ${edit&&(e.nek||[]).length?nekCard(e):''}
@@ -143,11 +145,11 @@ function render(){
    </div></li>`}).join('')}</ol></section>`).join('')
   :`<p class="empty">${all.length?'Nothing here.':'No events yet.'}</p>`}
 
-function open(id){if(!Store.canEdit())return;cur=id;const e=(S.events||[]).find(x=>x.id===id)||{date:'2026-12-11',status:'planned'};
+function open(id){if(!Store.canEdit())return;cur=id;const e=(S.events||[]).find(x=>x.id===id)||{date:'2026-12-11',status:'planned',side:['groom','bride'].includes(getSide())?getSide():'both'};
  $('#dt').textContent=id?'Edit event':'New event';
  $('#eTitle').value=e.title||'';$('#eDate').value=e.date||'';$('#eTime').value=e.time||'';$('#eEnd').value=e.end||'';$('#eDress').value=e.dress||'';
  $('#eVenue').value=e.venue||'';$('#eDuties').value=dutiesText(e.duties);$('#eNotes').value=e.notes||'';$('#ePriv').checked=!!e.private;
- seg($('#eStatus'),STATUS,e.status||'planned');
+ seg($('#eStatus'),STATUS,e.status||'planned');seg($('#eSide'),SIDES,e.side||'both');
  NEK=structuredClone(e.nek||[]);drawNek();$('#rel').innerHTML=REL.map(r=>`<option value="${r}">`).join('');
  $('#nekSug').innerHTML=SUG.map(([i,w])=>`<button class="chip" type="button" data-sug="${esc(i)}|${esc(w)}" style="min-height:32px;font-size:13px">+ ${esc(i)} · ${esc(w)}</button>`).join('');$('#del').style.visibility=id?'visible':'hidden';dlg.open()}
 const commit=()=>{Store.set('schedule',S);render()};
@@ -170,12 +172,12 @@ document.addEventListener('click',e=>{
  else{ev.status=(ev.status===a?'planned':a);commit()}});
 $('#frm').addEventListener('submit',e=>{e.preventDefault();
  const v={title:$('#eTitle').value.trim(),date:$('#eDate').value,time:$('#eTime').value,end:$('#eEnd').value,dress:$('#eDress').value.trim(),venue:$('#eVenue').value.trim(),
-  status:$('#eStatus').dataset.val,duties:parseDuties($('#eDuties').value),nek:readNek(),notes:$('#eNotes').value.trim(),private:$('#ePriv').checked};
+  side:$('#eSide').dataset.val,status:$('#eStatus').dataset.val,duties:parseDuties($('#eDuties').value),nek:readNek(),notes:$('#eNotes').value.trim(),private:$('#ePriv').checked};
  if(!v.title||!v.date)return;S.events||=[];
  if(cur)Object.assign(find(cur),v);else S.events.push({id:Store.newId(),...v});
  dlg.close();commit()});
 $('#del').addEventListener('click',()=>{const id=cur;dlg.close();undoMark('schedule');S.events=S.events.filter(x=>x.id!==id);commit()});
-Store.on('change',()=>{S=Store.get('schedule');render()});Store.on('status',render);
+Store.on('change',()=>{S=Store.get('schedule');render()});Store.on('status',render);addEventListener('sidechange',render);
 render();
 </script>
 </body>

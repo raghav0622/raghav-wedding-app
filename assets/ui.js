@@ -69,3 +69,52 @@ export function download(name, text, type = 'text/plain') {
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+// ---------- which side is this visitor from? (remembered on this phone) ----------
+// 'groom' | 'bride' | 'all'. Events have side: 'both' (default) | 'groom' | 'bride'.
+export const SIDES = [['both', 'Both sides'], ['groom', "Groom's side"], ['bride', "Bride's side"]];
+const SIDE_KEY = 'mr-side';
+export function getSide() {
+  try { const v = localStorage.getItem(SIDE_KEY); if (v) return v; } catch (e) {}
+  const m = document.cookie.match(/(?:^|;\s*)mr-side=(\w+)/); return m ? m[1] : '';
+}
+export function setSide(v) {
+  try { localStorage.setItem(SIDE_KEY, v); } catch (e) {}
+  document.cookie = `${SIDE_KEY}=${v};path=/;max-age=${60 * 60 * 24 * 400};SameSite=Lax`;
+  window.dispatchEvent(new CustomEvent('sidechange', { detail: v }));
+}
+export const sideOk = (e, side = getSide()) => !side || side === 'all' || !e.side || e.side === 'both' || e.side === side;
+export const sideLabel = s => s === 'groom' ? "Groom's side" : s === 'bride' ? "Bride's side" : s === 'all' ? 'Everything' : '';
+// small "Showing: Groom's side · change" button
+export const sideBadge = () => { const s = getSide(); return `<button type="button" class="side-badge" data-side-pick><i class="bi bi-people-fill"></i>${s && s !== 'all' ? esc(sideLabel(s)) : 'All functions'}<span>change</span></button>`; };
+
+// Ask once (first visit) — or again when the visitor taps "change"
+export function askSide(force = false) {
+  if (!force && getSide()) return;
+  let el = document.getElementById('sideAsk');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'modal fade'; el.id = 'sideAsk'; el.tabIndex = -1;
+    el.setAttribute('data-bs-backdrop', 'static'); el.setAttribute('aria-labelledby', 'sideAskT');
+    el.innerHTML = `<div class="modal-dialog modal-dialog-centered sheet"><div class="modal-content side-ask">
+      <div class="modal-body p-4 text-center">
+        <div class="side-ask-tag">#RAGHAVKIMEHAK</div>
+        <h2 class="modal-title mb-1" id="sideAskT">Welcome! Which side are you from?</h2>
+        <p class="text-mute mb-4">We'll show you the functions for your side. You can change this any time.</p>
+        <div class="d-grid gap-3">
+          <button class="side-opt groom" type="button" data-side="groom"><i class="bi bi-person-hearts"></i><span><b>Groom's side</b><small>Raghav's family &amp; friends</small></span></button>
+          <button class="side-opt bride" type="button" data-side="bride"><i class="bi bi-flower1"></i><span><b>Bride's side</b><small>Mehak's family &amp; friends</small></span></button>
+        </div>
+        <button class="btn btn-link mt-3 text-mute" type="button" data-side="all">Show me everything</button>
+      </div></div></div>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-side]'); if (!b) return;
+      setSide(b.dataset.side);
+      const m = window.bootstrap && window.bootstrap.Modal.getOrCreateInstance(el); m ? m.hide() : el.remove();
+    });
+  }
+  const m = window.bootstrap && window.bootstrap.Modal.getOrCreateInstance(el);
+  if (m) m.show(); else { const v = prompt("Which side are you from? Type groom or bride", 'groom'); setSide(/bride/i.test(v || '') ? 'bride' : /groom/i.test(v || '') ? 'groom' : 'all'); }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-side-pick]')) askSide(true); });

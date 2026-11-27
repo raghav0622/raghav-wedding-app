@@ -25,7 +25,7 @@
 <header class="hero">
   <div class="container">
     <h1 id="title">Today</h1>
-    <p class="lead" id="sub"></p>
+    <p class="lead" id="sub"></p><div class="mt-2" id="sideB"></div>
   </div>
 </header>
 <main class="container page">
@@ -51,7 +51,7 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import '/assets/shell.js';
-import { $, esc, today, dd, t12, dLong, nameOf, addDays, waLink } from '/assets/ui.js';
+import { $, esc, today, dd, t12, dLong, nameOf, addDays, waLink, sideOk, sideBadge } from '/assets/ui.js';
 import { venueOfKey, roomOfKey, roomLabel } from '/assets/venues.js';
 const DAYS=['2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
 const T0=today();
@@ -66,9 +66,10 @@ function render(){
  const S=Store.get('schedule').events||[],R=Store.get('rooms').rooms||{},admin=Store.canEdit();
  const days=[...new Set([...(DAYS.includes(T0)?[]:[T0]),...DAYS])].sort();
  $('#days').innerHTML=days.map(d=>`<button class="chip${d===D?' active':''}" type="button" data-d="${d}">${d===T0?'Today':dd(d).getDate()+' Dec'}</button>`).join('');
+ $('#sideB').innerHTML=sideBadge();
  $('#title').textContent=D===T0?'Today':dLong(D);
  $('#sub').textContent=(D===T0?dLong(D)+' · ':'')+'What is happening and what needs doing.';
- const ev=S.filter(e=>e.date===D&&e.status!=='cancelled').sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const ev=S.filter(e=>e.date===D&&e.status!=='cancelled'&&sideOk(e)).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
  const hm=D===T0?nowHM():'00:00';
  const cur=D===T0?[...ev].reverse().find(e=>e.time&&e.time<=hm&&(!e.end||e.end>hm)&&e.status!=='done'):null;
  const nxt=ev.find(e=>(e.time||'')>hm&&e.status!=='done')||(!cur?ev.find(e=>e.status!=='done'):null);
@@ -116,7 +117,7 @@ document.addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d)
 $('#who').addEventListener('change',summary);
 $('#txt').addEventListener('input',()=>$('#wa').href=waLink('',$('#txt').value));
 $('#copy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('#txt').value);b.lastChild.textContent='Copied'}catch(x){b.lastChild.textContent='Copy blocked'}setTimeout(()=>b.lastChild.textContent='Copy',1500)});
-Store.on('change',render);Store.on('status',render);
+Store.on('change',render);Store.on('status',render);addEventListener('sidechange',render);
 render();setInterval(()=>{if(D===T0)render()},60000);
 </script>
 </body>

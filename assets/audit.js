@@ -60,7 +60,7 @@ function schedule(b, a) {
     changed: (o, e) => {
       if (o.status !== e.status) out.push(e.status === 'done' ? `marked ${q(e.title)} as done` : e.status === 'postponed' ? `postponed ${q(e.title)}` : e.status === 'cancelled' ? `cancelled ${q(e.title)}` : `set ${q(e.title)} back to planned`);
       if (o.title !== e.title) out.push(`renamed ${q(o.title)} to ${q(e.title)}`);
-      const f = changed(o, e, [['date', 'date'], ['time', 'start time'], ['end', 'end time'], ['venue', 'venue'], ['dress', 'dress code'], ['duties', 'duties'], ['notes', 'notes'], ['private', 'family-only setting'], ['extra', 'extra plates']]);
+      const f = changed(o, e, [['date', 'date'], ['time', 'start time'], ['end', 'end time'], ['venue', 'venue'], ['side', 'side (groom/bride)'], ['dress', 'dress code'], ['duties', 'duties'], ['notes', 'notes'], ['private', 'family-only setting'], ['extra', 'extra plates']]);
       if (f.length) out.push(`changed ${list(f)} of ${q(e.title)}`);
       diffList(o.nek, e.nek, {
         added: n => out.push(`added nek ${q(n.item)}${n.who ? ' by ' + n.who : ''}${+n.amt ? ' (' + rs(n.amt) + ')' : ''} to ${q(e.title)}`),

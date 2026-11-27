@@ -44,7 +44,7 @@
 
   <div class="row g-4">
     <div class="col-lg-7">
-      <div class="d-flex align-items-baseline justify-content-between mb-2"><h2 class="m-0">Coming up</h2><a href="/schedule" class="small fw-semibold">Full schedule <i class="bi bi-arrow-right"></i></a></div>
+      <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2"><h2 class="m-0">Coming up</h2><span id="sideH"></span><a href="/schedule" class="small fw-semibold">Full schedule <i class="bi bi-arrow-right"></i></a></div>
       <div class="list-group" id="events"></div>
       <a class="btn btn-primary w-100 mt-3 d-lg-none" href="/today"><i class="bi bi-calendar-day"></i>Open Today board</a>
     </div>
@@ -60,7 +60,7 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import '/assets/shell.js';
-import { esc, today as todayFn, dd, t12, stats } from '/assets/ui.js';
+import { esc, today as todayFn, dd, t12, stats, sideOk, sideBadge } from '/assets/ui.js';
 import { venuesOf, venueOfKey, roomOfKey, roomLabel } from '/assets/venues.js';
 const today=todayFn();
 const $=s=>document.querySelector(s);
@@ -76,7 +76,7 @@ function tick(){const s=Math.max(0,(target-new Date())/1000);
  stats($('#count'),[[Math.floor(s/86400),'days to go'],[Math.floor(s%86400/3600),'hours'],[Math.floor(s%3600/60),'minutes']])}
 tick();setInterval(tick,30000);
 
-function events(){const ev=(Store.get('schedule').events||[]).filter(e=>e.date>=today&&e.status!=='cancelled'&&e.status!=='done').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).slice(0,6);
+function events(){$('#sideH').innerHTML=sideBadge();const ev=(Store.get('schedule').events||[]).filter(e=>sideOk(e)&&e.date>=today&&e.status!=='cancelled'&&e.status!=='done').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).slice(0,6);
  $('#events').innerHTML=ev.length?ev.map(e=>`<a class="list-group-item list-group-item-action row-item" href="/schedule">
   <div class="text-center flex-none" style="width:62px"><div style="font:400 26px/1 'Rozha One',serif">${dd(e.date).getDate()}</div><div class="small text-mute">${dd(e.date).toLocaleDateString('en-IN',{month:'short',weekday:'short'})}</div></div>
   <div class="grow"><span class="t">${esc(e.title)}</span><span class="m">${e.time?t12(e.time)+' · ':''}${esc(e.venue||'')}</span></div><i class="bi bi-chevron-right text-mute"></i></a>`).join('')
@@ -85,7 +85,7 @@ function events(){const ev=(Store.get('schedule').events||[]).filter(e=>e.date>=
 function glance(){
  const R=Object.values(Store.get('rooms').rooms||{}),C=Store.get('checklists').lists||[];
  const ci=C.flatMap(l=>l.items||[]);
- const tiles=[['/schedule','clock-history','Functions',(Store.get('schedule').events||[]).length,'in the programme']];
+ const tiles=[['/schedule','clock-history','Functions',(Store.get('schedule').events||[]).filter(e=>sideOk(e)).length,'in the programme']];
  if(Store.canEdit()){const T=Store.get('tasks').items||[];const RS=Store.get('rooms'),tot=venuesOf(RS).reduce((s,v)=>s+v.rooms.length,0);tiles.unshift(['/rooms','building','Rooms',R.length+' / '+tot,'allotted']);tiles.splice(1,0,['/checklists','ui-checks','Checklists',ci.filter(i=>i.done).length+' / '+ci.length,'ticked']);tiles.push(['/tasks','list-check','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`])}
  $('#glance').innerHTML=tiles.map(([h,i,t,b,s])=>`<div class="col"><a class="card p-3 h-100 text-decoration-none text-reset lift" href="${h}"><i class="bi bi-${i} fs-4" style="color:var(--bs-primary)"></i><div class="fw-bold mt-1">${t}</div><div style="font:400 28px/1.1 'Rozha One',serif">${esc(b)}</div><div class="small text-mute">${esc(s)}</div></a></div>`).join('');
  const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];
@@ -108,7 +108,7 @@ function showFind(){const q=$('#find').value.trim(),box=$('#found');if(q.length<
  box.innerHTML=r.length?r.slice(0,30).map(x=>`<a class="list-group-item list-group-item-action row-item" href="${x.page}?q=${encodeURIComponent(q)}"><span class="pill">${esc(x.label)}</span><div class="grow"><span class="t">${esc(x.title)}</span><span class="m">${esc(x.sub||'')}</span></div></a>`).join(''):'<div class="list-group-item empty">Nothing found.</div>'}
 $('#find').addEventListener('input',showFind);
 function all(){events();glance();showFind()}
-all();Store.on('change',all);Store.on('status',glance);
+all();Store.on('change',all);addEventListener('sidechange',all);Store.on('status',glance);
 </script>
 </body>
 </html>

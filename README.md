@@ -28,6 +28,10 @@ Built with Bootstrap 5.3 + Bootstrap Icons + NProgress (CDN), no build step.
 - Deleting shows **Undo** for 10 seconds.
 - Guests → **Bulk add**: paste one family per line (name, town, phone, people).
 
+## Groom's side / bride's side
+- Each schedule event has **For**: both sides (default), groom's side or bride's side.
+- On first visit the app asks which side you are from and remembers it on that phone (local storage + cookie); functions for the other side are hidden. Tap the *change* badge to switch or show everything.
+
 ## Activity log
 - Every change is recorded in plain words (e.g. “Raghav allotted Room 207 at Aggarwal Sadan to “Sharma family””).
 - Each page has an **Activity** accordion at the bottom (admins only) showing that page's history; Home and Today show everything.

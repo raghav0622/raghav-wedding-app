@@ -48,26 +48,28 @@
   </div>
 </header>
 <main class="container page" style="max-width:760px">
-  <h2 id="programme" class="text-center mb-3">Programme</h2>
+  <h2 id="programme" class="text-center mb-2">Programme</h2><div class="text-center mb-3" id="sideB"></div>
   <div class="d-grid gap-3" id="evs"><div class="skel" style="min-height:96px"></div><div class="skel" style="min-height:96px"></div><div class="skel" style="min-height:96px"></div></div>
   <div class="gal my-4"><div style="background-image:url('/img/couple-1.jpg')"></div><div style="background-image:url('/img/couple-2.jpg')"></div><div style="background-image:url('/img/couple-3.jpg')"></div></div>
   <div class="text-center"><button class="btn btn-outline-secondary" id="copy" type="button"><i class="bi bi-link-45deg"></i>Copy link to share</button></div>
 </main>
 <script type="module">
 import { Store } from '/assets/store.js';
-import { $, esc, dd, t12, mapLink, today } from '/assets/ui.js';
+import { $, esc, dd, t12, mapLink, today, sideOk, sideBadge, askSide, getSide } from '/assets/ui.js';
 const ph=[...document.querySelectorAll('.bgphoto')],fr=[...document.querySelectorAll('.frames img')];let k=0;
 const showP=on=>{ph[k].classList.toggle('on',on);fr[k]?.classList.toggle('on',on)};
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{showP(false);k=(k+1)%ph.length;showP(true)},6000);
 function render(){const T=today();
- const ev=(Store.get('schedule').events||[]).filter(e=>e.status!=='cancelled'&&!e.private).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+ $('#sideB').innerHTML=sideBadge();
+ const ev=(Store.get('schedule').events||[]).filter(e=>e.status!=='cancelled'&&!e.private&&sideOk(e)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
  if(!ev.length&&!Store.loaded())return;
  $('#evs').innerHTML=ev.length?ev.map(e=>`<div class="card evc ${e.date<T?'past':''}"><div class="d"><b>${dd(e.date).getDate()}</b><span class="small text-mute">${dd(e.date).toLocaleDateString('en-IN',{month:'short',weekday:'short'})}</span></div>
   <div class="flex-grow-1"><div class="t">${esc(e.title)}</div><div class="text-mute">${e.time?t12(e.time)+' · ':''}${esc(e.venue||'')}${e.status==='postponed'?' · postponed':''}</div>${e.dress?`<span class="pill w mt-1">Dress: ${esc(e.dress)}</span>`:''}</div>
   ${e.venue?`<a class="btn btn-light border text-nowrap" href="${esc(mapLink(e.venue))}" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill" style="color:var(--rani)"></i>Map</a>`:''}</div>`).join(''):'<p class="empty">Programme coming soon.</p>'}
 $('#copy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(location.href);b.innerHTML='<i class="bi bi-check2"></i>Link copied'}catch(x){b.textContent=location.href}});
 setTimeout(()=>document.body.classList.add('entered'),1100);
-Store.on('change',render);Store.on('loaded',render);render();Store.init();
+Store.on('change',render);Store.on('loaded',render);addEventListener('sidechange',render);render();Store.init();
+if(!getSide())setTimeout(()=>askSide(),900);
 </script>
 </body>
 </html>

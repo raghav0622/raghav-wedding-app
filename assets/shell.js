@@ -4,6 +4,7 @@
 // Add pages to PAGES: `tab` puts it in the phone tab bar, `admin` hides it from view-only people.
 // A page whose <body> has data-admin-only is blocked for view-only people.
 import { Store } from './store.js';
+import { askSide, getSide } from './ui.js';
 
 const PAGES = [
   { href: '/', label: 'Home', icon: 'house-heart', tab: 1 },
@@ -186,8 +187,18 @@ Store.on('error', e => msg('Cloud error: ' + (e.code || e.message || e), 'err'))
 $('#auth').addEventListener('click', async () => {
   const b = $('#auth'); const html = b.innerHTML; b.disabled = true;
   b.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>' + (Store.user() ? 'Signing out' : 'Opening Google') + '</span>';
-  try { Store.user() ? await Store.signOut() : await Store.signIn(); }
-  catch (e) { msg((Store.user() ? 'Sign-out' : 'Sign-in') + ' failed: ' + (e.code || e.message), 'err'); }
+  const out = !!Store.user();
+  try {
+    if (out) {
+      await Store.signOut();
+      // hard refresh so nothing from the admin session stays on screen
+      try { sessionStorage.setItem('mr-splash', '1'); } catch (e) {}
+      if (adminOnly) location.replace('/'); else location.reload();
+      return;
+    }
+    await Store.signIn();
+  }
+  catch (e) { msg((out ? 'Sign-out' : 'Sign-in') + ' failed: ' + (e.code || e.message), 'err'); }
   finally { b.disabled = false; b.innerHTML = html; status(); }
 });
 $('#retry').addEventListener('click', () => Store.retry());
@@ -254,5 +265,7 @@ if (here === '/' && !reduce) {
     top.prepend(p);
   }
 }
+// ask "which side are you from?" once, after the loading screen
+if (!getSide()) { const ask1 = () => setTimeout(() => askSide(), 300); splash ? setTimeout(ask1, 2700) : ask1(); }
 status();
 Store.init();
