@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<title>Budget · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.amt{text-align:end;white-space:nowrap}
+.amt b{display:block;font:400 19px/1.1 "Rozha One",serif}
+.amt span{font-size:13px;color:var(--mute)}
+.amt .due{color:var(--pink);font-weight:700}
+.meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}
+.meter div{height:100%;background:var(--com)}
+.list>li.paid .main b{color:var(--mute)}
+</style>
+</head>
+<body data-admin-only>
+<header class="band top">
+  <h1>Budget &amp; payments</h1>
+  <p class="sub" id="nextDue"></p>
+  <div class="stats" id="stats"></div>
+</header>
+<main class="band">
+  <div class="head"><input id="q" type="search" placeholder="Search item, vendor, category" aria-label="Search budget"><button class="btn edit-only" id="new" type="button">+ Add</button></div>
+  <div class="filters" id="filters"></div>
+  <ul class="list" id="list"></ul>
+  <p class="note">Only admins can see this page.</p>
+</main>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dt">
+  <form class="dlg" id="frm" autocomplete="off">
+    <h2 id="dt">Expense</h2>
+    <div class="f"><label for="bItem">What</label><input id="bItem" required placeholder="e.g. Tent & lighting — Carnival"></div>
+    <div class="grid2">
+      <div class="f"><label for="bVendor">Vendor</label><input id="bVendor" list="vl" placeholder="From Contacts or type"><datalist id="vl"></datalist></div>
+      <div class="f"><label for="bCat">Category</label><input id="bCat" list="cats" placeholder="e.g. Food"><datalist id="cats"><option>Food</option><option>Tent &amp; decor</option><option>Venue</option><option>Photography</option><option>Music</option><option>Clothes &amp; jewellery</option><option>Gifts</option><option>Transport</option><option>Stay</option><option>Other</option></datalist></div>
+      <div class="f"><label for="bTotal">Total (₹)</label><input id="bTotal" type="number" min="0" step="1" inputmode="numeric"></div>
+      <div class="f"><label for="bPaid">Paid so far (₹)</label><input id="bPaid" type="number" min="0" step="1" inputmode="numeric"></div>
+      <div class="f"><label for="bDue">Balance due on</label><input id="bDue" type="date"></div>
+      <div class="f"><label for="bAdd">Add a payment now (₹)</label><input id="bAdd" type="number" min="0" step="1" inputmode="numeric" placeholder="adds to Paid"></div>
+    </div>
+    <div class="f"><label for="bNotes">Notes</label><input id="bNotes" placeholder="Paid by, mode, receipt…"></div>
+    <div class="acts">
+      <button type="button" class="btn warn" id="del">Delete</button>
+      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span>
+    </div>
+  </form>
+</div>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import { ask } from '/assets/shell.js';
+import { $, esc, modal, rupees, dShort, today } from '/assets/ui.js';
+let B=Store.get('budget'), F='all', Q='', cur=null;
+const dlg=modal($('#ov'));
+const bal=b=>Math.max(0,(+b.total||0)-(+b.paid||0));
+
+function render(){
+ const T=today(),items=(B.items||[]).slice().sort((a,b)=>(bal(a)?0:1)-(bal(b)?0:1)||(a.due||'9').localeCompare(b.due||'9')||a.item.localeCompare(b.item));
+ const tot=items.reduce((s,b)=>s+(+b.total||0),0),paid=items.reduce((s,b)=>s+(+b.paid||0),0);
+ $('#stats').innerHTML=[[rupees(tot),'total'],[rupees(paid),'paid'],[rupees(tot-paid),'balance'],[items.filter(b=>bal(b)&&b.due&&b.due<T).length,'overdue']]
+  .map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+ const nx=items.filter(b=>bal(b)&&b.due).sort((a,b)=>a.due.localeCompare(b.due))[0];
+ $('#nextDue').textContent=nx?`Next payment: ${rupees(bal(nx))} to ${nx.vendor||nx.item} by ${dShort(nx.due)}`:'Track every vendor, advance and balance.';
+ const cats=[...new Set(items.map(b=>b.cat).filter(Boolean))].sort();if(F!=='all'&&F!=='due'&&!cats.includes(F))F='all';
+ $('#filters').innerHTML=[['all','All'],['due','Balance due'],...cats.map(c=>[c,c])].map(([k,l])=>`<button class="chip" type="button" data-f="${esc(k)}" aria-pressed="${F===k}">${esc(l)}</button>`).join('');
+ const q=Q.toLowerCase();
+ const vis=items.filter(b=>(F==='all'||(F==='due'?bal(b)>0:b.cat===F))&&(!q||[b.item,b.vendor,b.cat,b.notes].join(' ').toLowerCase().includes(q)));
+ $('#list').innerHTML=vis.length?vis.map(b=>{const pct=+b.total?Math.min(100,(+b.paid||0)/b.total*100):0,late=bal(b)&&b.due&&b.due<T;
+  return `<li class="${bal(b)?'':'paid'}"><button class="main" type="button" data-id="${esc(b.id)}"><b>${esc(b.item)}</b>
+   <span class="m">${[b.vendor,b.cat].filter(Boolean).map(esc).join(' · ')}</span>${b.notes?`<span class="m">${esc(b.notes)}</span>`:''}
+   <div class="meter"><div style="width:${pct}%"></div></div></button>
+   <span class="amt"><b>${rupees(b.total)}</b><span>paid ${rupees(b.paid)}</span><br>${bal(b)?`<span class="${late?'due':''}">due ${rupees(bal(b))}${b.due?' · '+dShort(b.due):''}</span>`:'<span>fully paid</span>'}</span></li>`}).join('')
+  :`<li style="display:block;color:var(--mute)">${items.length?'No match.':'No expenses yet.'}</li>`}
+
+function open(id){if(!Store.canEdit())return;cur=id;const b=(B.items||[]).find(x=>x.id===id)||{};
+ $('#dt').textContent=id?'Edit expense':'New expense';
+ $('#vl').innerHTML=(Store.get('contacts').items||[]).map(c=>`<option value="${esc(c.name)}">`).join('');
+ $('#bItem').value=b.item||'';$('#bVendor').value=b.vendor||'';$('#bCat').value=b.cat||'';$('#bTotal').value=b.total||'';$('#bPaid').value=b.paid||'';
+ $('#bDue').value=b.due||'';$('#bAdd').value='';$('#bNotes').value=b.notes||'';
+ $('#del').style.visibility=id?'visible':'hidden';dlg.open();$('#bItem').focus()}
+const commit=()=>{Store.set('budget',B);render()};
+
+$('#new').addEventListener('click',()=>open(null));
+$('#q').addEventListener('input',e=>{Q=e.target.value.trim();render()});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
+ const m=e.target.closest('.main[data-id]');if(m)open(m.dataset.id)});
+$('#cancel').addEventListener('click',dlg.close);
+$('#frm').addEventListener('submit',e=>{e.preventDefault();
+ const v={item:$('#bItem').value.trim(),vendor:$('#bVendor').value.trim(),cat:$('#bCat').value.trim(),total:+$('#bTotal').value||0,
+  paid:(+$('#bPaid').value||0)+(+$('#bAdd').value||0),due:$('#bDue').value,notes:$('#bNotes').value.trim()};
+ if(!v.item)return;B.items||=[];
+ if(cur)Object.assign(B.items.find(x=>x.id===cur),v);else B.items.push({id:Store.newId(),...v});
+ dlg.close();commit()});
+$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();if(await ask('Delete this expense?','Delete')){B.items=B.items.filter(x=>x.id!==id);commit()}});
+Store.on('change',()=>{B=Store.get('budget');render()});
+render();
+</script>
+</body>
+</html>

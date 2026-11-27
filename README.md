@@ -4,19 +4,25 @@ Simple, mobile-first planner for Er. Mehak & Er. Raghav's wedding (9–12 Dec 20
 Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 
 ## Pages
-- `/` Home: countdown, next events, rooms/tasks/messages at a glance
-- `/schedule` Timeline of events (admins add/edit)
-- `/rooms` Aggarwal Sadan room allotment
-- `/tasks` Task list (admins only)
-- `/contacts` Important contacts (tap to call / WhatsApp)
-- `/messages` Message board (posts go up instantly)
+- `/` Home: countdown, next events, everything at a glance
+- `/schedule` Timeline: add/edit everything, duties per function, mark done / postpone / cancel / duplicate, map links
+- `/guests` Guest families, RSVP, functions; assigning a room fills the Rooms page
+- `/rooms` Aggarwal Sadan room allotment, WhatsApp room details, printable desk list
+- `/arrivals` Who arrives when, pickup person, mark arrived
+- `/contacts` Vendors & people: call, WhatsApp, save to phone, confirmed / paid
+- `/messages` Message board, pin to top
+- `/tasks` Tasks (admins only): assign to an admin, My tasks, link to a function
+- `/budget` Budget & payments (admins only)
 - `/admins` Add or remove admins
+- `/guest` Public programme page for guests (schedule + maps, no phone numbers)
+- `/debug` Diagnostics if saving fails
 
 ## Who can do what
-- Everyone must **sign in with Google**.
+- **Login is optional.** Without signing in the app is in view mode.
 - **Admins** can edit everything and see Tasks. Owners (permanent): cgoyal200@gmail.com, nandinigoyal000@gmail.com, iamraghavgoyal@gmail.com.
 - More admins are added on the **Admins** page (stored in Firestore `config/admins`). No code change needed.
-- Anyone else who signs in is **view only** (no Tasks, no editing, no posting).
+- Everyone else (signed in or not) is **view only**: no Tasks, no Budget, no editing, no posting.
+- **Install:** Android/Chrome shows an "Install app" button; on iPhone use Share → Add to Home Screen.
 
 ## How saving works
 - **Autosave:** every change saves to Firebase by itself within a second.

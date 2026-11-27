@@ -3,27 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
 <title>Tasks · #RAGHAVKIMEHAK</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/app.css">
 <style>
-.add{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:16px}
-.add .more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px}
-.filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
-.list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.list li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:6px 6px 6px 2px;border-bottom:1px solid var(--line);background:var(--card)}
-.list li:last-child{border-bottom:0}
-.list input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0 auto;accent-color:var(--pink);cursor:pointer}
-.list .t{font-weight:500;line-height:1.3;overflow-wrap:anywhere}
-.list .m{font-size:13px;color:var(--mute)}
-.list .m .late{color:var(--pink);font-weight:700}
-.list li.done .t{text-decoration:line-through;color:var(--mute)}
+.add{display:grid;gap:8px;margin-bottom:14px}
+.add .more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px}
+.tl{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tl li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:6px 6px 6px 2px;border-bottom:1px solid var(--line);background:var(--card)}
+.tl li:last-child{border-bottom:0}
+.tl input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0 auto;accent-color:var(--pink);cursor:pointer}
+.tl .main{all:unset;cursor:pointer;min-width:0}
+.tl .t{font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.tl .m{font-size:13px;color:var(--mute)}
+.tl .late{color:var(--pink);font-weight:700}
+.tl li.done .t{text-decoration:line-through;color:var(--mute)}
 .del{all:unset;width:44px;height:44px;display:grid;place-items:center;cursor:pointer;color:var(--mute);border-radius:10px;font-size:22px}
 .del:hover{color:var(--pink)}
 .prog{height:8px;border-radius:4px;background:#ffffff22;overflow:hidden;margin-top:14px;max-width:420px}
 .prog div{height:100%;background:#ffc94a}
-@media(max-width:600px){.add .more{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add .more .btn{grid-column:1/-1;justify-content:center}}
+@media(max-width:600px){.add .more{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add .more .btn{justify-content:center}}
 </style>
 </head>
 <body data-admin-only>
@@ -36,49 +42,81 @@
   <form class="add" id="add" autocomplete="off">
     <input id="tTitle" placeholder="Add a task — e.g. Confirm tent at Aggarwal Sadan" aria-label="Task" required>
     <div class="more">
-      <input id="tWho" placeholder="Who" aria-label="Who is doing it">
-      <input id="tDue" type="date" aria-label="Due date" min="2026-11-01" max="2026-12-31">
+      <select id="tWho" aria-label="Assign to"></select>
+      <select id="tFn" aria-label="For which function"></select>
+      <input id="tDue" type="date" aria-label="Due date">
       <button class="btn" type="submit">Add</button>
     </div>
   </form>
   <div class="filters" id="filters"></div>
-  <ul class="list" id="list"></ul>
+  <ul class="tl" id="list"></ul>
 </main>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dt">
+  <form class="dlg" id="frm" autocomplete="off">
+    <h2 id="dt">Edit task</h2>
+    <div class="f"><label for="eTitle">Task</label><input id="eTitle" required></div>
+    <div class="grid2">
+      <div class="f"><label for="eWho">Assigned to</label><select id="eWho"></select></div>
+      <div class="f"><label for="eFn">Function</label><select id="eFn"></select></div>
+      <div class="f"><label for="eDue">Due</label><input id="eDue" type="date"></div>
+      <div class="f"><label for="eOther">Or someone else (name)</label><input id="eOther" placeholder="Not an admin"></div>
+    </div>
+    <div class="f"><label for="eNotes">Notes</label><textarea id="eNotes" rows="2"></textarea></div>
+    <div class="acts"><button type="button" class="btn warn" id="del">Delete</button>
+      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span></div>
+  </form>
+</div>
 
 <script type="module">
 import { Store } from '/assets/store.js';
 import { ask } from '/assets/shell.js';
-const $=s=>document.querySelector(s);
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let T=Store.get('tasks'), F='open';
-const today=new Date().toISOString().slice(0,10);
-const dl=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+import { $, esc, modal, today, dShort, nameOf } from '/assets/ui.js';
+let T=Store.get('tasks'), F='open', cur=null;
+const dlg=modal($('#ov'));
+const who=i=>i.to?nameOf(i.to):(i.who||'');
+const fns=()=>[...new Set((Store.get('schedule').events||[]).map(e=>e.title))];
 const sortT=(a,b)=>(a.done-b.done)||((a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:0)||(a.at<b.at?-1:1);
-
+function opts(){
+ const ad=Store.admins().map(e=>`<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('');
+ const fn='<option value="">Any function</option>'+fns().map(f=>`<option>${esc(f)}</option>`).join('');
+ const put=(s,h)=>{const el=$(s);if(el.dataset.h===h)return;const v=el.value;el.innerHTML=h;el.dataset.h=h;el.value=v||''};
+ ['#tWho','#eWho'].forEach(s=>put(s,'<option value="">Unassigned</option>'+ad));
+ ['#tFn','#eFn'].forEach(s=>put(s,fn));
+}
 function render(){
- const items=T.items||[],done=items.filter(i=>i.done).length;
- $('#sum').textContent=items.length?`${done} of ${items.length} done · ${items.length-done} open`:'No tasks yet';
+ opts();
+ const items=T.items||[],done=items.filter(i=>i.done).length,me=Store.email(),D=today();
+ $('#sum').textContent=items.length?`${done} of ${items.length} done · ${items.length-done} open${me?` · ${items.filter(i=>!i.done&&i.to===me).length} mine`:''}`:'No tasks yet';
  $('#bar').style.width=items.length?done/items.length*100+'%':'0';
- $('#filters').innerHTML=[['open','Open'],['done','Done'],['all','All']].map(([k,l])=>`<button class="chip" type="button" data-f="${k}" aria-pressed="${F===k}">${l}</button>`).join('');
- const vis=items.filter(i=>F==='all'||(F==='done'?i.done:!i.done)).sort(sortT);
+ const fl=[['open','Open'],['mine','My tasks'],['late','Overdue'],['done','Done'],['all','All'],...fns().filter(f=>items.some(i=>i.fn===f)).map(f=>['fn:'+f,f])];
+ $('#filters').innerHTML=fl.map(([k,l])=>`<button class="chip" type="button" data-f="${esc(k)}" aria-pressed="${F===k}">${esc(l)}</button>`).join('');
+ const vis=items.filter(i=>F==='all'||(F==='done'?i.done:F==='mine'?!i.done&&i.to===me:F==='late'?!i.done&&i.due&&i.due<D:F.startsWith('fn:')?i.fn===F.slice(3):!i.done)).sort(sortT);
  $('#list').innerHTML=vis.length?vis.map(i=>`<li class="${i.done?'done':''}">
   <input type="checkbox" data-c="${esc(i.id)}" ${i.done?'checked':''} aria-label="Mark done">
-  <div><div class="t">${esc(i.title)}</div><div class="m">${[i.who?esc(i.who):'',i.due?`<span class="${!i.done&&i.due<today?'late':''}">due ${dl(i.due)}</span>`:''].filter(Boolean).join(' · ')}</div></div>
+  <button class="main" type="button" data-e="${esc(i.id)}"><div class="t">${esc(i.title)}</div><div class="m">${[who(i)?esc(who(i)):'',i.fn?esc(i.fn):'',i.due?`<span class="${!i.done&&i.due<D?'late':''}">due ${dShort(i.due)}</span>`:'',i.done&&i.doneBy?'done by '+esc(nameOf(i.doneBy)):''].filter(Boolean).join(' · ')}</div>${i.notes?`<div class="m">${esc(i.notes)}</div>`:''}</button>
   <button class="del" type="button" data-d="${esc(i.id)}" aria-label="Delete task">×</button></li>`).join('')
-  :`<li style="display:block;padding:16px" class="m">${F==='done'?'Nothing done yet.':F==='open'?'All done!':'No tasks yet — add one above.'}</li>`;
-}
+  :`<li style="display:block;padding:16px" class="m">${F==='open'?'All done!':'Nothing here.'}</li>`}
 const commit=()=>{Store.set('tasks',T);render()};
+const find=id=>(T.items||[]).find(i=>i.id===id);
 
 $('#add').addEventListener('submit',e=>{e.preventDefault();const t=$('#tTitle').value.trim();if(!t)return;
- (T.items||=[]).push({id:Store.newId(),title:t,who:$('#tWho').value.trim(),due:$('#tDue').value,done:false,at:new Date().toISOString()});
- $('#tTitle').value='';$('#tWho').value='';$('#tDue').value='';$('#tTitle').focus();if(F==='done')F='open';commit()});
+ (T.items||=[]).push({id:Store.newId(),title:t,to:$('#tWho').value,fn:$('#tFn').value,due:$('#tDue').value,done:false,at:new Date().toISOString()});
+ $('#tTitle').value='';$('#tDue').value='';$('#tTitle').focus();if(F==='done')F='open';commit()});
 document.addEventListener('click',async e=>{
  const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
- const d=e.target.closest('[data-d]');if(d){const it=T.items.find(i=>i.id===d.dataset.d);
-  if(it&&await ask(`Delete “${it.title}”?`,'Delete')){T.items=T.items.filter(i=>i!==it);commit()}}});
+ const d=e.target.closest('[data-d]');if(d){const it=find(d.dataset.d);if(it&&await ask(`Delete “${it.title}”?`,'Delete')){T.items=T.items.filter(i=>i!==it);commit()}return}
+ const ed=e.target.closest('[data-e]');if(ed){const it=find(ed.dataset.e);if(!it)return;cur=it.id;opts();
+  $('#eTitle').value=it.title;$('#eWho').value=it.to||'';$('#eFn').value=it.fn||'';$('#eDue').value=it.due||'';$('#eOther').value=it.to?'':(it.who||'');$('#eNotes').value=it.notes||'';dlg.open();$('#eTitle').focus()}});
 document.addEventListener('change',e=>{const c=e.target.closest('[data-c]');if(!c)return;
- const it=T.items.find(i=>i.id===c.dataset.c);if(it){it.done=c.checked;commit()}});
+ const it=find(c.dataset.c);if(it){it.done=c.checked;it.doneBy=c.checked?Store.email():'';commit()}});
+$('#cancel').addEventListener('click',dlg.close);
+$('#frm').addEventListener('submit',e=>{e.preventDefault();const it=find(cur);if(!it)return;
+ Object.assign(it,{title:$('#eTitle').value.trim()||it.title,to:$('#eWho').value,who:$('#eWho').value?'':$('#eOther').value.trim(),fn:$('#eFn').value,due:$('#eDue').value,notes:$('#eNotes').value.trim()});
+ dlg.close();commit()});
+$('#del').addEventListener('click',async()=>{const it=find(cur);dlg.close();if(it&&await ask(`Delete “${it.title}”?`,'Delete')){T.items=T.items.filter(i=>i!==it);commit()}});
 Store.on('change',()=>{T=Store.get('tasks');render()});
+Store.on('status',render);
 render();
 </script>
 </body>

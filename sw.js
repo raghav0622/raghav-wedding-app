@@ -1,0 +1,28 @@
+// Offline support: pages and app files are served from the network when online,
+// and from this cache when the signal is weak. Data itself is cached by the app.
+const CACHE = 'mr-wedding-v1';
+const SHELL = ['/assets/ui.js', '/', '/schedule', '/guests', '/rooms', '/arrivals', '/contacts', '/messages', '/tasks', '/budget', '/admins', '/guest',
+  '/assets/app.css', '/assets/rooms.css', '/assets/store.js', '/assets/shell.js', '/assets/firebase-config.js', '/manifest.webmanifest'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const sameOrigin = url.origin === location.origin;
+  const sdk = url.hostname === 'www.gstatic.com' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  if (!sameOrigin && !sdk) return;            // never touch Firestore / Google sign-in traffic
+  if (sdk) {                                  // versioned files: cache first
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; })));
+    return;
+  }
+  e.respondWith(fetch(req).then(res => {      // own files: network first
+    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+    return res;
+  }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('/'))));
+});

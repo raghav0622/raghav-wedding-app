@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<title>Mehak &amp; Raghav · Wedding programme</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.hero{text-align:center;padding-block:clamp(36px,8vw,72px)}
+.hero .tag{color:#ffc94a;font:400 18px "Rozha One",serif;margin:0 0 8px}
+.hero h1{font-size:clamp(38px,8vw,60px)}
+.wrap{max-width:640px;margin:0 auto}
+.ev{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;background:var(--card);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.ev .when{font-size:14px;color:var(--mute)}
+.ev b{display:block;font:400 22px/1.15 "Rozha One",serif;margin:2px 0}
+.ev .v{font-size:15px}
+.ev.done{opacity:.5}
+.mapbtn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;font-weight:700;color:var(--ink);white-space:nowrap}
+.mapbtn svg{width:18px;height:18px;color:var(--pink)}
+.share{display:flex;justify-content:center;margin-top:18px}
+</style>
+</head>
+<body>
+<header class="band top hero">
+  <p class="tag">#RAGHAVKIMEHAK</p>
+  <h1>Er. Mehak &amp; Er. Raghav</h1>
+  <p class="sub">With joy, we invite you · 9–12 December 2026 · Sri Ganganagar</p>
+</header>
+<main class="band">
+  <div class="wrap">
+    <h2>Programme</h2>
+    <div id="evs"><p class="empty">Loading…</p></div>
+    <div class="share"><button class="btn ghost" id="copy" type="button">Copy link to share</button></div>
+  </div>
+</main>
+<script type="module">
+import { Store } from '/assets/store.js';
+import { $, esc, dLong, t12, mapLink, ICON, today } from '/assets/ui.js';
+function render(){const T=today();
+ const ev=(Store.get('schedule').events||[]).filter(e=>e.status!=='cancelled'&&!e.private).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+ $('#evs').innerHTML=ev.length?ev.map(e=>`<div class="ev ${e.date<T?'done':''}"><div><span class="when">${dLong(e.date)}${e.time?' · '+t12(e.time):''}${e.status==='postponed'?' · postponed':''}</span><b>${esc(e.title)}</b><span class="v">${esc(e.venue||'')}</span></div>
+  ${e.venue?`<a class="mapbtn" href="${esc(mapLink(e.venue))}" target="_blank" rel="noopener">${ICON.map}Map</a>`:''}</div>`).join(''):'<p class="empty">Programme coming soon.</p>'}
+$('#copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(location.href);e.target.textContent='Link copied'}catch(x){e.target.textContent=location.href}});
+Store.on('change',render);render();Store.init();
+</script>
+</body>
+</html>

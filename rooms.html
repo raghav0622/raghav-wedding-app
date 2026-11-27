@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
 <title>Aggarwal Sadan Rooms · #RAGHAVKIMEHAK</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
@@ -33,7 +39,7 @@
 
 <section class="band" style="padding-top:0">
   <div class="regh"><h2 style="margin:0">Allotment register</h2>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="copyAll" type="button">Copy list for WhatsApp</button><button class="btn ghost" id="copyFree" type="button">Copy vacant rooms</button></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost noprint" id="print" type="button">Print desk list</button><button class="btn ghost noprint" id="copyAll" type="button">Copy list for WhatsApp</button><button class="btn ghost noprint" id="copyFree" type="button">Copy vacant rooms</button></div></div>
   <div id="reg"></div>
 </section>
 
@@ -44,6 +50,7 @@
     <div class="f"><label for="fGuests">Guest names, one per line</label><textarea id="fGuests" rows="4"></textarea></div>
     <div class="grid2">
       <div class="f"><label for="fPhone">Contact number</label><input id="fPhone" inputmode="tel"></div>
+      <div class="f"><label for="fCount">People (if names not listed)</label><input id="fCount" type="number" min="0" max="60"></div>
       <div class="f"><label for="fCap">Room capacity (persons)</label><input id="fCap" type="number" min="0" max="60"></div>
       <div class="f"><label for="fIn">Check-in</label><select id="fIn"></select></div>
       <div class="f"><label for="fOut">Check-out</label><select id="fOut"></select></div>
@@ -52,7 +59,7 @@
     <div class="f"><label for="fNotes">Notes</label><input id="fNotes" placeholder="Extra mattress, ground floor needed, arriving late…"></div>
     <div class="warnline" id="warn"></div>
     <div class="acts">
-      <button type="button" class="btn warn edit-only" id="clr">Vacate room</button>
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn warn edit-only" id="clr">Vacate room</button><a class="btn ghost" id="share" target="_blank" rel="noopener">Share on WhatsApp</a></span>
       <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Close</button><button type="submit" class="btn edit-only">Done</button></span>
     </div>
   </form>
@@ -84,7 +91,7 @@ const bedsSum=id=>{const b=BY[id].beds;return b?b.split('+').reduce((a,x)=>a+ +x
 const capOf=id=>(S.cap[id]!=null&&S.cap[id]!=='')?+S.cap[id]:bedsSum(id);
 const nameOf=id=>BY[id].label||'Room '+id;
 const on=(a,n)=>F.night==='all'||(a.inD&&a.outD&&a.inD<=n&&n<a.outD);
-const count=a=>(a.guests||[]).length;
+const count=a=>(a.guests||[]).length||(+a.count||0);
 
 function match(id){const a=S.rooms[id];if(!F.q)return false;const q=F.q.toLowerCase();
  return id.toLowerCase().includes(q)||(BY[id].label||'').toLowerCase().includes(q)||!!(a&&[a.party,a.phone,a.notes,...(a.guests||[])].join(' ').toLowerCase().includes(q))}
@@ -117,6 +124,7 @@ function seg(el,opts,val){el.innerHTML=opts.map(([k,l])=>`<button type="button" 
 function open(id){
  cur=id;const a=S.rooms[id]||{},r=BY[id];
  $('#dtn').textContent=nameOf(id);$('#dtb').textContent=r.beds?r.beds+' beds':'';
+ $('#fCount').value=a.count||'';$('#share').style.display=S.rooms[id]?'':'none';$('#share').href=shareLink(id);
  $('#fParty').value=a.party||'';$('#fGuests').value=(a.guests||[]).join('\n');$('#fPhone').value=a.phone||'';$('#fNotes').value=a.notes||'';
  $('#fCap').value=capOf(id)||'';
  const opt=DATES.map(d=>`<option value="${d}">${dl(d)}</option>`).join('');$('#fIn').innerHTML=opt;$('#fOut').innerHTML=opt;
@@ -127,6 +135,14 @@ seg($('#fStat'),STATS,a.status||'reserved');
  $('#ov').classList.add('on');(ro?$('#cancel'):$('#fParty')).focus()}
 function close(){$('#ov').classList.remove('on');const b=document.querySelector(`.room[data-id="${cur}"]`);cur=null;b&&b.focus()}
 const guests=()=>$('#fGuests').value.split('\n').map(s=>s.trim()).filter(Boolean);
+function shareLink(id){const a=S.rooms[id];if(!a)return '#';
+ const txt=`Namaste ${a.party||''}!\nYour stay for Mehak & Raghav's wedding:\nRoom ${nameOf(id).replace('Room ','')} at Aggarwal Sadan, Padampur bypass road, Sri Ganganagar\n${a.inD?dl(a.inD)+' → '+dl(a.outD):''}\nMap: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Aggarwal Sadan Padampur bypass road Sri Ganganagar')}`;
+ let d=String(a.phone||'').replace(/[^\d]/g,'');if(d.length===10)d='91'+d;
+ return `https://wa.me/${d}?text=${encodeURIComponent(txt)}`}
+// keep Guests page in step when a room is changed here
+function syncGuest(roomId,a){if(!a?.guestId)return;const G=Store.get('guests');const g=(G.items||[]).find(x=>x.id===a.guestId);if(!g)return;
+ if(a.vacated){g.room=''}else{g.room=roomId;g.inD=a.inD;g.outD=a.outD;g.name=a.party||g.name;g.phone=a.phone}
+ Store.set('guests',G)}
 function check(){const n=guests().length,c=+$('#fCap').value||0,w=[];
  if(c&&n>c)w.push(`${n} guests for ${c} places — add extra mattresses or move someone.`);
  if($('#fOut').value<=$('#fIn').value)w.push('Check-out must be after check-in.');
@@ -146,16 +162,18 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)close()});
 $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!Store.canEdit())return;if($('#fOut').value<=$('#fIn').value){check();return}
  const id=cur,c=$('#fCap').value;
  if(c===''||+c===bedsSum(id))delete S.cap[id];else S.cap[id]=+c;
- S.rooms[id]={party:$('#fParty').value.trim(),guests:guests(),phone:$('#fPhone').value.trim(),
-  inD:$('#fIn').value,outD:$('#fOut').value,status:$('#fStat').dataset.val,notes:$('#fNotes').value.trim()};
- close();commit()});
-$('#clr').addEventListener('click',()=>{delete S.rooms[cur];close();commit()});
+ const prev=S.rooms[id]||{};
+ S.rooms[id]={party:$('#fParty').value.trim(),guests:guests(),count:+$('#fCount').value||0,phone:$('#fPhone').value.trim(),
+  inD:$('#fIn').value,outD:$('#fOut').value,status:$('#fStat').dataset.val,notes:$('#fNotes').value.trim(),...(prev.guestId?{guestId:prev.guestId}:{})};
+ syncGuest(id,S.rooms[id]);close();commit()});
+$('#clr').addEventListener('click',()=>{const id=cur,a=S.rooms[id];delete S.rooms[id];syncGuest(id,{...a,vacated:true});close();commit()});
+$('#print').addEventListener('click',()=>{F.night='all';F.q='';render();window.print()});
 
 async function copy(txt,btn){const o=btn.textContent;
  try{await navigator.clipboard.writeText(txt);btn.textContent='Copied'}catch(e){btn.textContent='Copy blocked'}
  setTimeout(()=>btn.textContent=o,1800)}
 $('#copyAll').addEventListener('click',e=>{const L=['*Aggarwal Sadan – room allotment*',''];
- ALL.filter(r=>S.rooms[r.id]).forEach(r=>{const a=S.rooms[r.id];L.push(`${r.label||'Room '+r.id}: ${a.party||'—'} (${count(a)}) ${a.inD?dl(a.inD)+'–'+dl(a.outD):''}${a.phone?' · '+a.phone:''}`);if(count(a))L.push('   '+a.guests.join(', '))});
+ ALL.filter(r=>S.rooms[r.id]).forEach(r=>{const a=S.rooms[r.id];L.push(`${r.label||'Room '+r.id}: ${a.party||'—'} (${count(a)}) ${a.inD?dl(a.inD)+'–'+dl(a.outD):''}${a.phone?' · '+a.phone:''}`);if((a.guests||[]).length)L.push('   '+a.guests.join(', '))});
  copy(L.join('\n'),e.target)});
 $('#copyFree').addEventListener('click',e=>{const n=F.night==='all'?null:F.night;
  const v=ALL.filter(r=>{const a=S.rooms[r.id];return !a||(n&&!on(a,n))}).map(r=>`${r.label||r.id}${r.beds?' ('+r.beds+')':''}`);

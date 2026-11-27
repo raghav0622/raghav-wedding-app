@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<title>Guests · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<header class="band top">
+  <h1>Guests</h1>
+  <p class="sub">Invited families, RSVP and where they stay.</p>
+  <div class="stats" id="stats"></div>
+</header>
+<main class="band">
+  <div class="head"><input id="q" type="search" placeholder="Search family, town, phone" aria-label="Search guests"><button class="btn edit-only" id="new" type="button">+ Add</button></div>
+  <div class="filters" id="filters"></div>
+  <ul class="list" id="list"></ul>
+</main>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dt">
+  <form class="dlg" id="frm" autocomplete="off">
+    <h2 id="dt">Guest family</h2>
+    <div class="f"><label for="gName">Family / guest name</label><input id="gName" required placeholder="e.g. Sharma family"></div>
+    <div class="grid2">
+      <div class="f"><label for="gTown">From (town)</label><input id="gTown" placeholder="e.g. Hisar"></div>
+      <div class="f"><label for="gPhone">Phone</label><input id="gPhone" type="tel" inputmode="tel"></div>
+      <div class="f"><label for="gCount">People</label><input id="gCount" type="number" min="1" max="99" value="1"></div>
+      <div class="f"><label for="gRoom">Room at Aggarwal Sadan</label><select id="gRoom"></select></div>
+      <div class="f"><label for="gIn">Check-in</label><select id="gIn"></select></div>
+      <div class="f"><label for="gOut">Check-out</label><select id="gOut"></select></div>
+    </div>
+    <div class="f"><span class="lab">RSVP</span><div class="seg" id="gRsvp"></div></div>
+    <div class="f"><span class="lab">Coming for</span><div class="seg" id="gFns"></div></div>
+    <div class="f"><label for="gNotes">Notes</label><input id="gNotes" placeholder="Vegetarian only, elderly — ground floor…"></div>
+    <p class="note" id="gWarn" style="color:var(--pink);min-height:20px;margin:0 0 8px"></p>
+    <div class="acts">
+      <button type="button" class="btn warn" id="del">Delete</button>
+      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span>
+    </div>
+  </form>
+</div>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import { ask } from '/assets/shell.js';
+import { $, esc, seg, multi, multiVal, modal, phoneBtns, dShort } from '/assets/ui.js';
+
+const ROOMS=['101','102','103','104','105','106','107','108','109','110','HALL','201','202','203','204','205','206','207','208','209','210'];
+const BEDS={'101':'','102':'2+1','103':'2+1','104':'1+1','105':'1+1','106':'2+1','107':'2+1','108':'2+2','109':'2+1','110':'2+2+2','HALL':'','201':'2+1','202':'2+1','203':'2+1','204':'1+1','205':'1+1','206':'2+1','207':'2+1','208':'2+2','209':'2+1','210':'2+2+2'};
+const rLabel=r=>r==='HALL'?"Hall 20'×20'":r==='101'?'101 Office':r;
+const DATES=['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13','2026-12-14'];
+const RSVP=[['pending','Pending'],['yes','Coming'],['no','Not coming']];
+let G=Store.get('guests'), R=Store.get('rooms'), F='all', Q='', cur=null;
+const dlg=modal($('#ov'));
+const fns=()=>[...new Set((Store.get('schedule').events||[]).map(e=>e.title))];
+const count=g=>+g.count||0;
+
+function render(){
+ const items=(G.items||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+ const coming=items.filter(g=>g.rsvp==='yes');
+ $('#stats').innerHTML=[[items.length,'families'],[coming.reduce((s,g)=>s+count(g),0),'people coming'],[items.filter(g=>(g.rsvp||'pending')==='pending').length,'RSVP pending'],[coming.filter(g=>!g.room).length,'coming, no room yet']]
+  .map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+ $('#filters').innerHTML=[['all','All'],['yes','Coming'],['pending','Pending'],['no','Not coming'],['noroom','No room'],['room','Staying at Sadan']].map(([k,l])=>`<button class="chip" type="button" data-f="${k}" aria-pressed="${F===k}">${l}</button>`).join('');
+ const q=Q.toLowerCase();
+ const vis=items.filter(g=>{const r=g.rsvp||'pending';
+   if(F==='noroom'&&(g.room||r==='no'))return false; if(F==='room'&&!g.room)return false;
+   if(['yes','pending','no'].includes(F)&&r!==F)return false;
+   return !q||[g.name,g.town,g.phone,g.notes,g.room].join(' ').toLowerCase().includes(q)});
+ $('#list').innerHTML=vis.length?vis.map(g=>{const r=g.rsvp||'pending';return `<li><button class="main" type="button" data-id="${esc(g.id)}"><b>${esc(g.name)}</b>
+  <span class="m">${[g.town,count(g)?count(g)+' people':''].filter(Boolean).map(esc).join(' · ')}</span>
+  <span class="pill ${r==='yes'?'y':r==='no'?'n':'w'}">${RSVP.find(x=>x[0]===r)[1]}</span>${g.room?`<span class="pill">Room ${esc(rLabel(g.room))} · ${dShort(g.inD)}–${dShort(g.outD)}</span>`:''}${(g.fns||[]).map(f=>`<span class="pill">${esc(f)}</span>`).join('')}
+  ${g.notes?`<span class="m">${esc(g.notes)}</span>`:''}</button><span class="acts2">${phoneBtns(g.phone,g.name)}</span></li>`}).join('')
+  :`<li style="display:block;color:var(--mute)">${items.length?'No match.':'No guests yet.'}</li>`}
+
+function roomOptions(selfId){const rooms=R.rooms||{};
+ return '<option value="">No room / own arrangement</option>'+ROOMS.map(r=>{const a=rooms[r];const taken=a&&a.guestId!==selfId;
+  return `<option value="${r}">${esc(rLabel(r))}${BEDS[r]?' ('+BEDS[r]+')':''}${taken?' — '+esc(a.party||'taken'):' — free'}</option>`}).join('')}
+function open(id){if(!Store.canEdit())return;cur=id;R=Store.get('rooms');const g=(G.items||[]).find(x=>x.id===id)||{rsvp:'pending',count:1,fns:[]};
+ $('#dt').textContent=id?'Edit guest family':'New guest family';
+ $('#gName').value=g.name||'';$('#gTown').value=g.town||'';$('#gPhone').value=g.phone||'';$('#gCount').value=g.count||1;$('#gNotes').value=g.notes||'';
+ $('#gRoom').innerHTML=roomOptions(id);$('#gRoom').value=g.room||'';
+ const opt=DATES.map(d=>`<option value="${d}">${dShort(d)}</option>`).join('');$('#gIn').innerHTML=opt;$('#gOut').innerHTML=opt;
+ $('#gIn').value=g.inD||'2026-12-09';$('#gOut').value=g.outD||'2026-12-13';
+ seg($('#gRsvp'),RSVP,g.rsvp||'pending');multi($('#gFns'),fns(),g.fns||[]);
+ $('#del').style.visibility=id?'visible':'hidden';$('#gWarn').textContent='';dlg.open();$('#gName').focus()}
+
+// keep Rooms page in step with the guest's room
+function syncRoom(g,prevRoom){
+ R=Store.get('rooms');R.rooms||={};
+ if(prevRoom&&prevRoom!==g.room&&R.rooms[prevRoom]?.guestId===g.id)delete R.rooms[prevRoom];
+ if(g.room){const old=R.rooms[g.room]||{};
+  R.rooms[g.room]={...(old.guestId===g.id?old:{}),party:g.name,phone:g.phone,count:count(g),guests:old.guestId===g.id?(old.guests||[]):[],
+   inD:g.inD,outD:g.outD,status:old.guestId===g.id?(old.status||'reserved'):'reserved',notes:g.notes||'',guestId:g.id}}
+ Store.set('rooms',R)}
+
+$('#new').addEventListener('click',()=>open(null));
+$('#q').addEventListener('input',e=>{Q=e.target.value.trim();render()});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
+ const m=e.target.closest('.main[data-id]');if(m)open(m.dataset.id)});
+$('#cancel').addEventListener('click',dlg.close);
+$('#frm').addEventListener('submit',async e=>{e.preventDefault();
+ const v={name:$('#gName').value.trim(),town:$('#gTown').value.trim(),phone:$('#gPhone').value.trim(),count:+$('#gCount').value||1,room:$('#gRoom').value,
+  inD:$('#gIn').value,outD:$('#gOut').value,rsvp:$('#gRsvp').dataset.val,fns:multiVal($('#gFns')),notes:$('#gNotes').value.trim()};
+ if(!v.name)return;
+ if(v.room&&v.outD<=v.inD){$('#gWarn').textContent='Check-out must be after check-in.';return}
+ const id=cur||Store.newId();
+ const occ=v.room&&(R.rooms||{})[v.room];
+ if(occ&&occ.guestId!==id&&!(await ask(`Room ${rLabel(v.room)} is already given to ${occ.party||'someone'}. Replace them with ${v.name}?`,'Replace'))){return}
+ if(occ&&occ.guestId&&occ.guestId!==id){const other=(G.items||[]).find(x=>x.id===occ.guestId);if(other)other.room=''}
+ G.items||=[];const prev=cur?G.items.find(x=>x.id===cur):null,prevRoom=prev?.room;
+ if(prev)Object.assign(prev,v);else G.items.push({id,...v});
+ Store.set('guests',G);syncRoom({id,...v},prevRoom);dlg.close();render()});
+$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();const g=G.items.find(x=>x.id===id);
+ if(g&&await ask(`Delete ${g.name}?${g.room?' Their room will be freed.':''}`,'Delete')){G.items=G.items.filter(x=>x.id!==id);Store.set('guests',G);if(g.room)syncRoom({...g,room:''},g.room);render()}});
+Store.on('change',()=>{G=Store.get('guests');R=Store.get('rooms');render()});
+render();
+</script>
+</body>
+</html>

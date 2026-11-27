@@ -33,3 +33,4 @@
 .warnline{color:var(--pink);font-size:14px;min-height:20px}
 @media(prefers-reduced-motion:reduce){.room{transition:none}}
 @media(max-width:600px){.bar{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(-1*max(5vw,16px));padding:2px max(5vw,16px) 6px;scrollbar-width:none}.bar .chip{flex:none}.bar .search{flex:0 0 220px}.plan{grid-auto-rows:minmax(76px,auto);grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr)}.search{max-width:none;margin:0}.grid2{grid-template-columns:1fr}}
+@media print{main{display:none!important}.regh h2::after{content:" — Aggarwal Sadan";}table{font-size:12px}}

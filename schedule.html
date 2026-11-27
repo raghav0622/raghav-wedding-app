@@ -3,30 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
 <title>Schedule · #RAGHAVKIMEHAK</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/app.css">
 <style>
-.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
-.day{margin:0 0 26px}
-.day h2{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
-.day h2 small{font:500 15px Mukta,sans-serif;color:var(--mute)}
-.day.today h2::after{content:"Today";font:700 12px Mukta,sans-serif;background:var(--pink);color:#fff;border-radius:6px;padding:1px 8px}
-.tl{list-style:none;margin:0;padding:0 0 0 0;position:relative}
-.tl::before{content:"";position:absolute;left:5.6em;top:8px;bottom:8px;width:2px;background:var(--line)}
-.tl li{display:grid;grid-template-columns:5em minmax(0,1fr);gap:1.4em;padding:8px 0;position:relative}
-.tl li::before{content:"";position:absolute;left:calc(5.6em - 5px);top:16px;width:12px;height:12px;border-radius:50%;background:var(--mari);border:2px solid var(--bg)}
-.tl .tm{font:400 18px/1.3 "Rozha One",serif;text-align:end;white-space:nowrap;padding-top:2px}
-.tl .tm.none{font:500 13px Mukta,sans-serif;color:var(--mute);padding-top:6px}
-.ev{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;border-radius:12px;padding:8px 12px;background:var(--mariT)}
-.ev:focus-visible{outline:3px solid var(--mari)}
-.viewonly .ev{cursor:default}
-.ev b{display:block;font-size:17px;line-height:1.25}
-.ev .v{font-size:14px;color:var(--mute)}
-.ev .n{font-size:14px;margin-top:2px;white-space:pre-line}
-.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}.f label{font-size:14px;color:var(--mute)}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.day{margin:0 0 22px}
+.day.today .dayh::after{content:"Today";font:700 12px Mukta,sans-serif;background:var(--pink);color:#fff;border-radius:6px;padding:1px 8px}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:5.2em;top:10px;bottom:10px;width:2px;background:var(--line)}
+.tl>li{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:1.2em;padding:6px 0;position:relative}
+.tl>li::before{content:"";position:absolute;left:calc(5.2em - 5px);top:15px;width:12px;height:12px;border-radius:50%;background:var(--mari);border:2px solid var(--bg)}
+.tl>li.s-done::before{background:var(--com)}.tl>li.s-cancelled::before{background:var(--mute)}.tl>li.s-postponed::before{background:var(--pink)}
+.tm{font:400 17px/1.25 "Rozha One",serif;text-align:end;padding-top:4px}
+.tm small{display:block;font:500 12px Mukta,sans-serif;color:var(--mute)}
+.tm.none{font:500 13px Mukta,sans-serif;color:var(--mute);padding-top:7px}
+.card{border-radius:12px;padding:10px 12px;background:var(--mariT)}
+.s-done .card{background:var(--comT)}.s-cancelled .card{background:var(--line);opacity:.7}.s-cancelled .card b{text-decoration:line-through}
+.s-postponed .card{background:var(--pinkT)}
+.card b{display:block;font-size:17px;line-height:1.25}
+.card .v{font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card .v a{color:var(--pink);font-weight:700;text-decoration:none;white-space:nowrap}
+.card .n{font-size:14px;margin-top:4px;white-space:pre-line}
+.duties{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
+.duties li{display:flex;gap:6px;padding:2px 0}
+.duties li span:first-child{color:var(--mute)}
+.ebar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ebar button{min-width:0;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);background:color-mix(in srgb,var(--bg) 70%,transparent);color:var(--ink);border-radius:999px;min-height:34px;padding:0 11px;font:600 13px Mukta,sans-serif;cursor:pointer}
+.ebar button.on{background:var(--ink);color:var(--bg)}
+.lockp{font-size:12px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -35,7 +46,8 @@
   <p class="sub" id="next"></p>
 </header>
 <main class="band">
-  <div class="head"><span class="note" style="margin:0" id="count"></span><button class="btn edit-only" id="new" type="button">+ Add event</button></div>
+  <div class="head"><span class="note" style="margin:0;flex:1" id="count"></span><button class="btn edit-only" id="new" type="button">+ Add event</button></div>
+  <div class="filters" id="filters"></div>
   <div id="days"></div>
 </main>
 
@@ -45,10 +57,15 @@
     <div class="f"><label for="eTitle">What</label><input id="eTitle" required placeholder="e.g. Mehendi, Baraat departure, Pheras"></div>
     <div class="grid2">
       <div class="f"><label for="eDate">Date</label><input id="eDate" type="date" required></div>
-      <div class="f"><label for="eTime">Time (optional)</label><input id="eTime" type="time"></div>
+      <div class="f"><label for="eTime">Start time</label><input id="eTime" type="time"></div>
+      <div class="f"><label for="eEnd">End time</label><input id="eEnd" type="time"></div>
+      <div class="f"><label for="eDress">Dress code</label><input id="eDress" placeholder="e.g. Yellow"></div>
     </div>
-    <div class="f"><label for="eVenue">Where</label><input id="eVenue" placeholder="Venue"></div>
-    <div class="f"><label for="eNotes">Notes</label><textarea id="eNotes" rows="3" placeholder="Dress code, who's in charge, transport…"></textarea></div>
+    <div class="f"><label for="eVenue">Where</label><input id="eVenue" placeholder="Venue / address"></div>
+    <div class="f"><span class="lab">Status</span><div class="seg" id="eStatus"></div></div>
+    <div class="f"><label for="eDuties">Duties — one per line: job — person</label><textarea id="eDuties" rows="4" placeholder="Food — Sunil&#10;Music — Ankit&#10;Welcome at gate — Nandini"></textarea></div>
+    <div class="f"><label for="eNotes">Notes</label><textarea id="eNotes" rows="2" placeholder="Transport, what to bring…"></textarea></div>
+    <div class="f"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input id="ePriv" type="checkbox" style="width:20px;min-height:0;height:20px">Family only — hide from the guest programme page</label></div>
     <div class="acts">
       <button type="button" class="btn warn" id="del">Delete</button>
       <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span>
@@ -59,45 +76,71 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import { ask } from '/assets/shell.js';
-const $=s=>document.querySelector(s);
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S=Store.get('schedule'), cur=null;
-const today=new Date().toISOString().slice(0,10);
-const dd=d=>new Date(d+'T00:00:00');
-const t12=t=>{const [h,m]=t.split(':').map(Number);return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`};
-const sorted=()=>(S.events||[]).slice().sort((a,b)=>(a.date+(a.time||'00:00')).localeCompare(b.date+(b.time||'00:00')));
+import { $, esc, seg, modal, today, dd, t12, mapLink, dLong } from '/assets/ui.js';
+const STATUS=[['planned','Planned'],['done','Done'],['postponed','Postponed'],['cancelled','Cancelled']];
+let S=Store.get('schedule'), F='all', cur=null;
+const open_=new Set();
+const dlg=modal($('#ov'));
+const key=e=>e.date+(e.time||'00:00');
+const sorted=()=>(S.events||[]).slice().sort((a,b)=>key(a).localeCompare(key(b)));
+const parseDuties=t=>t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.split(/\s+[—–-]\s+|:\s*/);return m.length>1?{job:m[0].trim(),who:m.slice(1).join(' ').trim()}:{job:l,who:''}});
+const dutiesText=d=>(d||[]).map(x=>x.who?`${x.job} — ${x.who}`:x.job).join('\n');
 
 function render(){
- const ev=sorted(),days={};ev.forEach(e=>(days[e.date]||=[]).push(e));
- $('#count').textContent=ev.length?`${ev.length} events over ${Object.keys(days).length} days`:'';
- const nx=ev.find(e=>e.date>=today);
- $('#next').textContent=nx?`Next: ${nx.title} · ${dd(nx.date).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}${nx.time?' · '+t12(nx.time):''}`:'Build the timeline of events';
- $('#days').innerHTML=Object.keys(days).length?Object.entries(days).map(([d,list])=>`<section class="day ${d===today?'today':''}">
-  <h2>${dd(d).getDate()} ${dd(d).toLocaleDateString('en-IN',{month:'short'})}<small>${dd(d).toLocaleDateString('en-IN',{weekday:'long'})}</small></h2>
-  <ol class="tl">${list.map(e=>`<li><span class="tm ${e.time?'':'none'}">${e.time?t12(e.time):'All day'}</span>
-   <button class="ev" type="button" data-id="${esc(e.id)}"><b>${esc(e.title)}</b>${e.venue?`<span class="v">${esc(e.venue)}</span>`:''}${e.notes?`<div class="n">${esc(e.notes)}</div>`:''}</button></li>`).join('')}</ol></section>`).join('')
-  :'<p class="empty">No events yet.</p>';
-}
-function open(id){if(!Store.canEdit())return;cur=id;const e=(S.events||[]).find(x=>x.id===id)||{date:'2026-12-11',time:''};
+ const T=today(),all=sorted();
+ const ev=all.filter(e=>F==='all'||(F==='today'?e.date===T:F==='upcoming'?e.date>=T&&(e.status||'planned')==='planned':F==='done'?e.status==='done':true));
+ const days={};ev.forEach(e=>(days[e.date]||=[]).push(e));
+ $('#count').textContent=all.length?`${all.length} events · ${all.filter(e=>e.status==='done').length} done`:'';
+ const nx=all.find(e=>key(e)>=T&&(e.status||'planned')==='planned');
+ $('#next').textContent=nx?`Next: ${nx.title} · ${dLong(nx.date)}${nx.time?' · '+t12(nx.time):''}`:'Build the timeline of events';
+ $('#filters').innerHTML=[['all','All'],['today','Today'],['upcoming','Coming up'],['done','Done']].map(([k,l])=>`<button class="chip" type="button" data-f="${k}" aria-pressed="${F===k}">${l}</button>`).join('');
+ const edit=Store.canEdit();
+ $('#days').innerHTML=Object.keys(days).length?Object.entries(days).map(([d,list])=>`<section class="day ${d===T?'today':''}">
+  <h2 class="dayh">${dd(d).getDate()} ${dd(d).toLocaleDateString('en-IN',{month:'short'})}<small>${dd(d).toLocaleDateString('en-IN',{weekday:'long'})}</small></h2>
+  <ol class="tl">${list.map(e=>{const st=e.status||'planned';return `<li class="s-${st}"><span class="tm ${e.time?'':'none'}">${e.time?t12(e.time):'All day'}${e.end?`<small>to ${t12(e.end)}</small>`:''}</span>
+   <div class="card"><b>${esc(e.title)}</b>
+    ${e.venue?`<span class="v">${esc(e.venue)} <a href="${esc(mapLink(e.venue))}" target="_blank" rel="noopener">Map ↗</a></span>`:''}
+    ${st!=='planned'?`<span class="pill ${st==='done'?'y':st==='cancelled'?'':'n'}">${STATUS.find(s=>s[0]===st)[1]}</span>`:''}${e.dress?`<span class="pill w">Dress: ${esc(e.dress)}</span>`:''}${e.private?'<span class="pill">Family only</span>':''}
+    ${(e.duties||[]).length?`<ul class="duties">${e.duties.map(x=>`<li><span>${esc(x.job)}</span>${x.who?`<span>— <b style="display:inline;font-size:14px">${esc(x.who)}</b></span>`:''}</li>`).join('')}</ul>`:''}
+    ${e.notes?`<div class="n">${esc(e.notes)}</div>`:''}
+    ${edit?`<div class="ebar">
+      <button type="button" data-a="done" data-id="${esc(e.id)}" class="${st==='done'?'on':''}">${st==='done'?'✓ Done':'Mark done'}</button>
+      <button type="button" data-a="edit" data-id="${esc(e.id)}">Edit</button>
+      <button type="button" data-a="more" data-id="${esc(e.id)}" aria-expanded="${open_.has(e.id)}">${open_.has(e.id)?'Less':'More…'}</button>
+      ${open_.has(e.id)?`<button type="button" data-a="postponed" data-id="${esc(e.id)}" class="${st==='postponed'?'on':''}">Postpone</button>
+      <button type="button" data-a="cancelled" data-id="${esc(e.id)}" class="${st==='cancelled'?'on':''}">Cancel event</button>
+      <button type="button" data-a="dup" data-id="${esc(e.id)}">Duplicate</button>
+      <button type="button" data-a="del" data-id="${esc(e.id)}">Delete</button>`:''}</div>`:''}
+   </div></li>`}).join('')}</ol></section>`).join('')
+  :`<p class="empty">${all.length?'Nothing here.':'No events yet.'}</p>`}
+
+function open(id,from){if(!Store.canEdit())return;cur=id;const e=from||(S.events||[]).find(x=>x.id===id)||{date:'2026-12-11',status:'planned'};
  $('#dt').textContent=id?'Edit event':'New event';
- $('#eTitle').value=e.title||'';$('#eDate').value=e.date;$('#eTime').value=e.time||'';$('#eVenue').value=e.venue||'';$('#eNotes').value=e.notes||'';
- $('#del').style.visibility=id?'visible':'hidden';$('#ov').classList.add('on');$('#eTitle').focus()}
-const close=()=>{$('#ov').classList.remove('on');cur=null};
+ $('#eTitle').value=e.title||'';$('#eDate').value=e.date||'';$('#eTime').value=e.time||'';$('#eEnd').value=e.end||'';$('#eDress').value=e.dress||'';
+ $('#eVenue').value=e.venue||'';$('#eDuties').value=dutiesText(e.duties);$('#eNotes').value=e.notes||'';$('#ePriv').checked=!!e.private;
+ seg($('#eStatus'),STATUS,e.status||'planned');$('#del').style.visibility=id?'visible':'hidden';dlg.open();$('#eTitle').focus()}
 const commit=()=>{Store.set('schedule',S);render()};
+const find=id=>(S.events||[]).find(x=>x.id===id);
 
 $('#new').addEventListener('click',()=>open(null));
-document.addEventListener('click',e=>{const b=e.target.closest('.ev');if(b)open(b.dataset.id)});
-$('#cancel').addEventListener('click',close);
-$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')close()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('click',async e=>{
+ const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
+ const b=e.target.closest('[data-a]');if(!b||!Store.canEdit())return;const ev=find(b.dataset.id);if(!ev)return;const a=b.dataset.a;
+ if(a==='more'){open_.has(ev.id)?open_.delete(ev.id):open_.add(ev.id);render();return}
+ if(a==='edit')open(ev.id);
+ else if(a==='dup'){const c={...structuredClone(ev),id:Store.newId(),title:ev.title+' (copy)',status:'planned'};S.events.push(c);commit();open(c.id)}
+ else if(a==='del'){if(await ask(`Delete “${ev.title}”?`,'Delete')){S.events=S.events.filter(x=>x!==ev);commit()}}
+ else{ev.status=(ev.status===a?'planned':a);commit()}});
+$('#cancel').addEventListener('click',dlg.close);
 $('#frm').addEventListener('submit',e=>{e.preventDefault();
- const v={title:$('#eTitle').value.trim(),date:$('#eDate').value,time:$('#eTime').value,venue:$('#eVenue').value.trim(),notes:$('#eNotes').value.trim()};
+ const v={title:$('#eTitle').value.trim(),date:$('#eDate').value,time:$('#eTime').value,end:$('#eEnd').value,dress:$('#eDress').value.trim(),venue:$('#eVenue').value.trim(),
+  status:$('#eStatus').dataset.val,duties:parseDuties($('#eDuties').value),notes:$('#eNotes').value.trim(),private:$('#ePriv').checked};
  if(!v.title||!v.date)return;S.events||=[];
- if(cur)Object.assign(S.events.find(x=>x.id===cur),v);else S.events.push({id:Store.newId(),...v});
- close();commit()});
-$('#del').addEventListener('click',async()=>{const id=cur;close();
- if(await ask('Delete this event?','Delete')){S.events=S.events.filter(x=>x.id!==id);commit()}});
+ if(cur)Object.assign(find(cur),v);else S.events.push({id:Store.newId(),...v});
+ dlg.close();commit()});
+$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();if(await ask('Delete this event?','Delete')){S.events=S.events.filter(x=>x.id!==id);commit()}});
 Store.on('change',()=>{S=Store.get('schedule');render()});
+Store.on('status',render);
 render();
 </script>
 </body>

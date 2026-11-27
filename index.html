@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
 <title>Wedding Planner · #RAGHAVKIMEHAK</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
@@ -24,6 +30,11 @@
 .card .big{font:400 40px/1 "Rozha One",serif}
 .mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
 .mini span{display:block;font-size:14px;color:var(--mute)}
+.glance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gl{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card)}
+.gl b{display:block;font:400 30px/1.1 "Rozha One",serif}
+.gl span{font-size:14px;color:var(--mute)}
+.gl em{display:block;font-style:normal;font-weight:700;font-size:15px;margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -37,20 +48,11 @@
   <section>
     <h2>Coming up</h2>
     <ol class="events" id="events"></ol>
-    <p class="note"><a href="/schedule">Full schedule →</a></p>
+    <p class="note"><a href="/schedule">Full schedule →</a> · <a href="/guest">Guest programme page →</a></p>
   </section>
   <section>
     <h2>At a glance</h2>
-    <div class="card">
-      <div class="big">Aggarwal Sadan</div>
-      <div class="mini" id="mini"></div>
-      <a class="btn" href="/rooms">Open room allotment</a>
-    </div>
-    <div class="card edit-only" style="margin-top:14px;background:var(--comT)">
-      <div class="big" style="font-size:30px">Tasks</div>
-      <div class="mini" id="tmini"></div>
-      <a class="btn" href="/tasks">Open tasks</a>
-    </div>
+    <div class="glance" id="glance"></div>
     <div class="card" style="margin-top:14px;background:var(--pinkT)" id="lastMsg"></div>
   </section>
 </main>
@@ -60,11 +62,11 @@ import { Store } from '/assets/store.js';
 import '/assets/shell.js';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const today=new Date().toISOString().slice(0,10);
+const today=(d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10))(new Date());
 const day=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short'});
 const t12=t=>{const [h,m]=t.split(':').map(Number);return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`};
 function events(){const ev=(Store.get('schedule').events||[]).slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
- const up=ev.filter(e=>e.date>=today).slice(0,6);
+ const up=ev.filter(e=>e.date>=today&&e.status!=='cancelled'&&e.status!=='done').slice(0,6);
  document.getElementById('events').innerHTML=up.length?up.map(e=>`<li><div class="d">${+e.date.slice(8)} Dec<small>${day(e.date)}${e.time?' · '+t12(e.time):''}</small></div><div><div class="n">${esc(e.title)}</div><div class="v">${esc(e.venue)}</div></div></li>`).join('')
   :'<li><div></div><div class="v">Nothing scheduled ahead.</div></li>'}
 const target=new Date('2026-12-12T00:00:00+05:30');
@@ -73,16 +75,26 @@ function tick(){let s=Math.max(0,(target-new Date())/1000);
  document.getElementById('count').innerHTML=s?p.map(([b,l])=>`<div><b>${b}</b><span>${l} to go</span></div>`).join(''):'<div><b>Today!</b><span>Shubh vivah</span></div>'}
 tick();setInterval(tick,30000);
 
-function mini(){const R=Store.get('rooms');const rooms=Object.values(R.rooms||{});
- const g=rooms.reduce((s,a)=>s+(a.guests||[]).length,0);
- const box=(id,arr)=>document.getElementById(id).innerHTML=arr.map(([b,l])=>`<div><b style="font:400 26px 'Rozha One',serif">${b}</b><span>${l}</span></div>`).join('');
- box('mini',[[rooms.length+' / 21','rooms allotted'],[g,'guests'],[rooms.filter(a=>a.status==='in').length,'checked in']]);
- const T=Store.get('tasks').items||[],d=T.filter(t=>t.done).length;
- box('tmini',[[T.length-d,'open'],[d,'done'],[T.filter(t=>!t.done&&t.due&&t.due<today).length,'overdue']]);
- const m=Store.messages()[0];const L=document.getElementById('lastMsg');
+function mini(){
+ const rooms=Object.values(Store.get('rooms').rooms||{}),G=Store.get('guests').items||[],A=Store.get('arrivals').items||[];
+ const coming=G.filter(g=>g.rsvp==='yes');
+ const tiles=[
+  ['/guests','Guests',coming.reduce((s,g)=>s+(+g.count||0),0),`people coming · ${G.filter(g=>(g.rsvp||'pending')==='pending').length} pending`],
+  ['/rooms','Aggarwal Sadan',rooms.length+' / 21','rooms allotted'],
+  ['/arrivals','Arrivals',A.filter(a=>a.date===today).length,`today · ${A.filter(a=>!a.done&&!a.pick).length} need pickup`],
+  ['/contacts','Contacts',(Store.get('contacts').items||[]).length,'saved'],
+ ];
+ if(Store.canEdit()){
+  const T=Store.get('tasks').items||[],B=Store.get('budget').items||[];
+  const tot=B.reduce((s,b)=>s+(+b.total||0),0),paid=B.reduce((s,b)=>s+(+b.paid||0),0);
+  tiles.push(['/tasks','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`]);
+  tiles.push(['/budget','Budget','₹'+Math.round(tot-paid).toLocaleString('en-IN'),'balance to pay']);
+ }
+ document.getElementById('glance').innerHTML=tiles.map(([h,t,b,s])=>`<a class="gl" href="${h}"><em>${t}</em><b>${esc(b)}</b><span>${esc(s)}</span></a>`).join('');
+ const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];const L=document.getElementById('lastMsg');
  L.innerHTML=`<div class="big" style="font-size:30px">Messages</div>`+(m?`<p style="margin:8px 0 4px;white-space:pre-line">${esc(m.text.length>160?m.text.slice(0,160)+'…':m.text)}</p><p class="note" style="margin:0 0 12px">${esc(m.by)}</p>`:'<p class="note">No messages yet.</p>')+'<a class="btn" href="/messages">Open board</a>'}
 function all(){events();mini()}
-all();Store.on('change',all);
+all();Store.on('change',all);Store.on('status',mini);
 </script>
 </body>
 </html>

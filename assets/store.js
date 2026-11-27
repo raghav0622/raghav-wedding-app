@@ -8,18 +8,22 @@ import { firebaseConfig } from './firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const KEY = 'raghavkimehak:v3';
-const SECTIONS = ['rooms', 'tasks', 'schedule', 'contacts'];
-// Admins can change everything and see Tasks. Everyone else who signs in can only view.
+const SECTIONS = ['rooms', 'tasks', 'schedule', 'contacts', 'guests', 'arrivals', 'budget'];
+// Admins (signed in with Google) can change everything and see Tasks/Budget.
+// Everyone else - signed in or not - can only view.
 // OWNERS are permanent admins (also hard-coded in firestore.rules).
 // More admins are added from the Admins page and stored in Firestore at config/admins.
 export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com'];
-const ADMIN_ONLY = ['tasks'];   // sections only admins can read
+const ADMIN_ONLY = ['tasks', 'budget'];   // sections only admins can read
 const SAVE_DELAY = 700;         // ms after the last change
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const DEFAULTS = {
   rooms: () => ({ rooms: {}, cap: {} }),
   tasks: () => ({ items: [] }),
   contacts: () => ({ items: [] }),
+  guests: () => ({ items: [] }),
+  arrivals: () => ({ items: [] }),
+  budget: () => ({ items: [] }),
   schedule: () => ({ events: [
     { id: id(), date: '2026-12-09', time: '', title: 'Haldi', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },
     { id: id(), date: '2026-12-10', time: '', title: 'Baan', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },
@@ -89,7 +93,10 @@ export const Store = {
       const [app, fs, au] = await Promise.all([
         import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')]);
       const a = app.initializeApp(firebaseConfig);
-      fb = { db: fs.getFirestore(a), auth: au.getAuth(a), fs, au };
+      let db;
+      try { db = fs.initializeFirestore(a, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+      catch (e) { db = fs.getFirestore(a); }
+      fb = { db, auth: au.getAuth(a), fs, au };
       this.mode = 'cloud';
       au.onAuthStateChanged(fb.auth, u => this._onUser(u));
     } catch (e) { this.mode = 'local'; ready = true; emit('error', e); }
@@ -100,9 +107,8 @@ export const Store = {
   async _onUser(u) {
     unsub.forEach(f => f()); unsub = [];
     user = u;
-    if (!u) { ready = true; emit('status'); emit('change'); return; }
     const { fs, db } = fb;
-    // admins list first (decides what this person may read)
+    // admins list first (decides what this person may read). Everything else is readable without signing in.
     await new Promise(res => {
       let first = true;
       unsub.push(fs.onSnapshot(fs.doc(db, 'config', 'admins'), snap => {
@@ -209,11 +215,17 @@ export const Store = {
     if (this.canSync()) { const { fs, db } = fb; await fs.addDoc(fs.collection(db, 'messages'), m); return; }
     m.id = id(); cache._messages = [m, ...(cache._messages || [])]; writeCache(); emit('change');
   },
+  async pinMessage(mid, pinned) {
+    if (!this.canEdit()) return;
+    if (this.canSync()) { const { fs, db } = fb; await fs.updateDoc(fs.doc(db, 'messages', mid), { pinned: !!pinned }); return; }
+    const m = (cache._messages || []).find(x => x.id === mid); if (m) m.pinned = !!pinned; writeCache(); emit('change');
+  },
   async removeMessage(mid) {
     if (this.canSync()) { const { fs, db } = fb; await fs.deleteDoc(fs.doc(db, 'messages', mid)); return; }
     cache._messages = (cache._messages || []).filter(m => m.id !== mid); writeCache(); emit('change');
   },
   mine(m) { return m.uid === (user?.uid || 'local'); },
+  email() { return (user?.email || '').toLowerCase(); },
 };
 
 // try to save before the page goes away (no "Leave site?" popup)
