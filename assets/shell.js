@@ -213,10 +213,85 @@ $('#auth').addEventListener('click', async () => {
 $('#retry').addEventListener('click', () => Store.retry());
 
 // ---------- install ----------
-async function install() { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install').hidden = true; drawLinks(); }
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#install').hidden = false; drawLinks(); });
+async function install() {
+  if (!installEvt) return;
+  installEvt.prompt(); const c = await installEvt.userChoice; installEvt = null; $('#install').hidden = true; drawLinks();
+  if (c && c.outcome === 'accepted') { try { localStorage.setItem('mr-install', 'done'); } catch (e) {} hideInstallCard(); }
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#install').hidden = false; drawLinks(); if (icard) drawInstallCard(); });
+addEventListener('appinstalled', () => { try { localStorage.setItem('mr-install', 'done'); } catch (e) {} hideInstallCard(); });
+
+// ---------- "Install the app" card on a first visit ----------
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const UA = navigator.userAgent;
+const iOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const inApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|wv\)/.test(UA);
+let icard = null;
+function installDue() {
+  if (standalone) return false;
+  let v = ''; try { v = localStorage.getItem('mr-install') || ''; } catch (e) {}
+  if (v === 'done') return false;
+  if (v.startsWith('later:') && Date.now() < +v.slice(6)) return false;   // "Not now" → ask again in a week
+  return true;
+}
+function drawInstallCard() {
+  const how = installEvt ? '' :
+    inApp ? `Open this page in ${iOS ? 'Safari' : 'Chrome'} first (tap <i class="bi bi-three-dots"></i> → Open in browser), then add it to your home screen.` :
+    iOS ? (/CriOS/.test(UA) ? 'Tap <b>Share</b> <i class="bi bi-box-arrow-up"></i> in the address bar, then <b>Add to Home Screen</b>.'
+                            : 'Tap <b>Share</b> <i class="bi bi-box-arrow-up"></i> at the bottom, then <b>Add to Home Screen</b> <i class="bi bi-plus-square"></i>.')
+        : 'Tap the browser menu <i class="bi bi-three-dots-vertical"></i>, then <b>Install app</b> or <b>Add to Home screen</b>.';
+  icard.innerHTML = `<button class="ic-x" type="button" data-ic="later" aria-label="Not now"><i class="bi bi-x-lg"></i></button>
+    <img src="/icons/icon-192.png" alt="" width="52" height="52">
+    <div class="ic-t"><b>Get the wedding app</b><span>One tap from your home screen — opens full screen and works with weak signal.</span>
+      ${how ? `<p class="ic-how">${how}</p>` : ''}
+      <div class="ic-b">${installEvt ? '<button class="btn btn-gold btn-sm" type="button" data-ic="go"><i class="bi bi-download"></i>Install</button>' : ''}
+        <button class="btn btn-link btn-sm" type="button" data-ic="later">Not now</button></div></div>`;
+}
+function hideInstallCard() { if (!icard) return; const c = icard; icard = null; c.classList.remove('show'); setTimeout(() => c.remove(), 400); }
+function showInstallCard() {
+  if (icard || !installDue()) return;
+  if (document.querySelector('#splash, #sideAsk.show, .modal.show')) { setTimeout(showInstallCard, 1500); return; }   // wait for the welcome screens
+  icard = document.createElement('div'); icard.className = 'install-card'; icard.setAttribute('role', 'dialog'); icard.setAttribute('aria-label', 'Install the app');
+  drawInstallCard(); document.body.appendChild(icard);
+  requestAnimationFrame(() => requestAnimationFrame(() => icard && icard.classList.add('show')));
+  icard.addEventListener('click', e => {
+    const b = e.target.closest('[data-ic]'); if (!b) return;
+    if (b.dataset.ic === 'go') install();
+    else { try { localStorage.setItem('mr-install', 'later:' + (Date.now() + 7 * 864e5)); } catch (e) {} hideInstallCard(); }
+  });
+}
+if (installDue()) setTimeout(showInstallCard, 4000);
 $('#install').addEventListener('click', install);
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+// ---------- updates: when a new version is published, everyone must refresh ----------
+if ('serviceWorker' in navigator) {
+  const hadSW = !!navigator.serviceWorker.controller;   // first ever visit: taking control is not an update
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').then(reg => {
+    // apps left open in the background: look for a new version when brought back, and every 20 minutes
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 20 * 60 * 1000);
+  }).catch(() => {}));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) updateNow(); });
+}
+let updating = false;
+function updateNow() {
+  if (updating) return; updating = true;
+  const o = document.createElement('div'); o.className = 'update-ov'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'updT');
+  o.innerHTML = `<div class="update-card"><div class="side-ask-tag">#RAGHAVKIMEHAK</div><i class="bi bi-stars"></i>
+    <h2 id="updT">New version available</h2><p>The app has been updated. Refresh to keep using it — your changes are saved first.</p>
+    <button class="btn btn-gold btn-lg w-100" type="button"><i class="bi bi-arrow-clockwise"></i>Update now</button><small>Updating automatically in <b>10</b>s</small></div>`;
+  document.body.appendChild(o); document.body.style.overflow = 'hidden';
+  requestAnimationFrame(() => o.classList.add('show'));
+  const btn = o.querySelector('button'), sec = o.querySelector('small b');
+  let n = 10, t = setInterval(() => { n--; sec.textContent = n; if (n <= 0) go(); }, 1000);
+  async function go() {
+    clearInterval(t); btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>Updating…';
+    try { if (Store.pending() && Store.canSync()) await Promise.race([Store.flush(), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
+    try { sessionStorage.setItem('mr-splash', '1'); } catch (e) {}
+    location.reload();
+  }
+  btn.addEventListener('click', go); btn.focus();
+}
 
 // ---------- NProgress on page changes ----------
 if (NP() && Store.mode === 'local') NP().done();
