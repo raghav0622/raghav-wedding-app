@@ -8,6 +8,7 @@ import { firebaseConfig } from './firebase-config.js';
 import { describe } from './audit.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+const APP_MODE = typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
 const KEY = 'raghavkimehak:v3';
 // Private fields (phone numbers, notes) of public pages are stored in a separate
 // admin-only document "<section>__p", so non-admins never receive them.
@@ -260,12 +261,17 @@ export const Store = {
     try {
       const [app, fs, au] = await Promise.all([
         import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')]);
-      const a = app.initializeApp(firebaseConfig);
+      // Home-screen app: Google sign-in goes through this site's own address (/__/auth, proxied to Firebase by vercel.json),
+      // because a popup or a hop to another website loses the sign-in there (iPhone especially).
+      const cfg = { ...firebaseConfig };
+      if (APP_MODE && /vercel\.app$/.test(location.hostname)) cfg.authDomain = location.host;
+      const a = app.initializeApp(cfg);
       // No Firestore IndexedDB persistence: it can stall on iPhone and silently block saving.
       // This file keeps its own copy in localStorage for offline viewing instead.
       fb = { db: fs.getFirestore(a), auth: au.getAuth(a), fs, au };
       this.mode = 'cloud';
       au.onAuthStateChanged(fb.auth, u => this._onUser(u));
+      au.getRedirectResult(fb.auth).catch(e => emit('authError', e));   // finishing a sign-in that went through Google's page
     } catch (e) { this.mode = 'offline'; ready = true; emit('error', e); }
     emit('status');
     return this.mode;
@@ -398,8 +404,10 @@ export const Store = {
   async signIn() {
     const { au, auth } = fb;
     const p = new au.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    if (APP_MODE) return au.signInWithRedirect(auth, p);          // home-screen app: whole-page sign-in
     try { await au.signInWithPopup(auth, p); }
-    catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') await au.signInWithRedirect(auth, p); else throw e; }
+    catch (e) { if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(e.code)) await au.signInWithRedirect(auth, p); else throw e; }
   },
   // Try briefly to send unsaved changes, then sign out no matter what
   // (anything not sent stays on this phone and goes out at the next admin sign-in).

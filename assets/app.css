@@ -391,8 +391,7 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .is-app #install,.is-app .install-card{display:none!important}
 @media (prefers-reduced-motion:reduce){.route-ov{display:none}}
 @media (max-width:575.98px){
-  .app-nav #auth{padding:0;width:38px;min-width:38px;min-height:38px;justify-content:center;border-radius:50%}
-  .app-nav #auth span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .app-nav #auth{padding:0 12px;min-height:36px;font-size:14px}
   .app-nav .navbar-brand{font-size:17px}
   .user-chip{max-width:34vw}
 }

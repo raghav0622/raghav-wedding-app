@@ -233,7 +233,7 @@ $('#auth').addEventListener('click', async () => {
     }
     await Store.signIn();
   }
-  catch (e) { msg((out ? 'Sign-out' : 'Sign-in') + ' failed: ' + (e.code || e.message), 'err'); }
+  catch (e) { authFail(e, out); }
   finally { b.disabled = false; b.innerHTML = html; status(); }
 });
 $('#retry').addEventListener('click', () => Store.retry());
@@ -478,3 +478,18 @@ Store.on('status', () => {
   document.addEventListener('click', e => { if (!menu.hidden && e.target.isConnected && !e.target.closest('.user-wrap')) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { close(); chip.focus(); } });
 }
+
+// ---------- sign-in problems, in plain words (shown as a notice: the status text is hidden on small phones) ----------
+function authFail(e, out) {
+  const c = (e && (e.code || e.message)) || '';
+  const t = out ? 'Sign-out failed — check the internet and try again.'
+    : /popup-closed|cancelled-popup|user-cancelled/.test(c) ? 'Sign-in was closed before finishing. Tap Sign in and pick your Google account.'
+    : /popup-blocked/.test(c) ? 'The browser blocked the Google window. Allow pop-ups for this site, or add the app to your home screen.'
+    : /unauthorized-domain/.test(c) ? 'This web address is not allowed for sign-in yet (Firebase → Authentication → Settings → Authorized domains).'
+    : /network/.test(c) ? 'No internet — sign-in needs a connection.'
+    : /redirect_uri|invalid-auth|argument-error|internal-error/.test(c) ? 'Sign-in from the home-screen app is not set up yet. Open the site in the browser to sign in for now.'
+    : 'Sign-in failed: ' + c;
+  msg(out ? 'Sign-out failed' : 'Sign-in failed', 'err');
+  notice(t, { label: 'Try again', run: () => $('#auth').click() }, 9000);
+}
+Store.on('authError', e => authFail(e, false));
