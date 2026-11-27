@@ -1,0 +1,15 @@
+rules_version = '2';
+// Paste into Firebase console → Firestore Database → Rules → Publish.
+// Only the Google accounts listed below can read or change the planner.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function family() {
+      return request.auth != null && request.auth.token.email in [
+        'ADD-YOUR-EMAIL@gmail.com'
+      ];
+    }
+    match /planner/{section} {
+      allow read, write: if family();
+    }
+  }
+}

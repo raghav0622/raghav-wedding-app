@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wedding Planner · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.count{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px;max-width:420px}
+.count div{background:#ffffff12;border:1px solid #ffffff22;border-radius:12px;padding:10px 16px;}
+.count b{display:block;font:400 clamp(30px,6vw,44px)/1 "Rozha One",serif;color:#ffc94a}
+.count span{font-size:14px;color:#e9c9d9}
+.events{list-style:none;margin:0;padding:0;display:grid;gap:2px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.events li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:14px;padding:14px 16px;background:var(--card)}
+.events li.past{opacity:.5}
+.events .d{font:400 22px/1.1 "Rozha One",serif;white-space:nowrap}
+.events .d small{display:block;font:500 14px Mukta,sans-serif;color:var(--mute)}
+.events .n{font-weight:700;font-size:18px}
+.events .v{color:var(--mute);font-size:15px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(18px,3vw,36px)}
+.card{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--mariT)}
+.card .big{font:400 40px/1 "Rozha One",serif}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.mini span{display:block;font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>Er. Mehak &amp; Er. Raghav</h1>
+  <p class="sub">Wedding &amp; reception · Saturday 12 December 2026 · Anandam Resort, Sri Ganganagar</p>
+  <div class="count" id="count" aria-live="off"></div>
+</header>
+
+<main class="band cols">
+  <section>
+    <h2>Functions</h2>
+    <ol class="events" id="events"></ol>
+  </section>
+  <section>
+    <h2>Guest stay</h2>
+    <div class="card">
+      <div class="big">Aggarwal Sadan</div>
+      <div class="mini" id="mini"></div>
+      <a class="btn" href="/rooms">Open room allotment</a>
+    </div>
+    <p class="note">More pages (guest list, tasks, vendors, budget) will be added here.</p>
+  </section>
+</main>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import '/assets/shell.js';
+
+const EVENTS=[
+ {d:'2026-12-09',t:'',n:'Haldi',v:'Mitruka Bhawan, Hanumangarh Town'},
+ {d:'2026-12-10',t:'',n:'Baan',v:'Mitruka Bhawan, Hanumangarh Town'},
+ {d:'2026-12-11',t:'9:30 AM',n:'Carnival',v:'Aggarwal Sadan, Padampur bypass road, Sri Ganganagar'},
+ {d:'2026-12-11',t:'1:00 PM',n:'Bhaat',v:'Aggarwal Sadan, Padampur bypass road, Sri Ganganagar'},
+ {d:'2026-12-12',t:'',n:'Wedding & reception',v:'Anandam Resort, Sri Ganganagar'},
+];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=new Date().toISOString().slice(0,10);
+const day=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short'});
+document.getElementById('events').innerHTML=EVENTS.map(e=>`<li class="${e.d<today?'past':''}"><div class="d">${+e.d.slice(8)} Dec<small>${day(e.d)}${e.t?' · '+esc(e.t):''}</small></div><div><div class="n">${esc(e.n)}</div><div class="v">${esc(e.v)}</div></div></li>`).join('');
+
+const target=new Date('2026-12-12T00:00:00+05:30');
+function tick(){let s=Math.max(0,(target-new Date())/1000);
+ const p=[[Math.floor(s/86400),'days'],[Math.floor(s%86400/3600),'hours'],[Math.floor(s%3600/60),'mins']];
+ document.getElementById('count').innerHTML=s?p.map(([b,l])=>`<div><b>${b}</b><span>${l} to go</span></div>`).join(''):'<div><b>Today!</b><span>Shubh vivah</span></div>'}
+tick();setInterval(tick,30000);
+
+function mini(){const R=Store.get('rooms');const rooms=Object.values(R.rooms||{});
+ const g=rooms.reduce((s,a)=>s+(a.guests||[]).length,0);
+ document.getElementById('mini').innerHTML=[[rooms.length+' / 21','rooms allotted'],[g,'guests'],[rooms.filter(a=>a.status==='in').length,'checked in']]
+  .map(([b,l])=>`<div><b style="font:400 26px 'Rozha One',serif">${b}</b><span>${l}</span></div>`).join('')}
+mini();Store.on('change',mini);
+</script>
+</body>
+</html>

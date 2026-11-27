@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aggarwal Sadan Rooms · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/rooms.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top">
+  <h1>Aggarwal Sadan · guest room allotment</h1>
+  <p class="sub">Padampur bypass road, Sri Ganganagar · Carnival &amp; Bhaat 11 Dec · wedding 12 Dec 2026</p>
+  <div class="stats" id="stats"></div>
+</header>
+
+<main class="band">
+  <div class="bar" role="group" aria-label="Filters">
+    <span class="lbl">Night of</span><span id="nights" style="display:contents"></span>
+    <span class="lbl">Side</span><span id="sides" style="display:contents"></span>
+    <input class="search" id="q" type="search" placeholder="Find guest, family or room" aria-label="Search">
+  </div>
+  <div class="floors" id="floors"></div>
+  <div class="legend">
+    <span style="--c:var(--mariT)">Bride's side</span>
+    <span style="--c:var(--pinkT)">Groom's side</span>
+    <span style="--c:var(--comT)">Common / helpers</span>
+    <span style="--c:var(--card)">Vacant</span>
+  </div>
+  <p class="note">Tap any room to allot it, then press <b>Save</b> at the top to share with the family. Bed notation is as on the plan (1+1 = 2 persons, 2+1 = 3, 2+2 = 4, 2+2+2 = 6). Set your own capacity for the Hall and Office.</p>
+</main>
+
+<section class="band" style="padding-top:0">
+  <div class="regh"><h2 style="margin:0">Allotment register</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="copyAll" type="button">Copy list for WhatsApp</button><button class="btn ghost" id="copyFree" type="button">Copy vacant rooms</button></div></div>
+  <div id="reg"></div>
+</section>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dt">
+  <form class="dlg" id="frm" autocomplete="off">
+    <h2 id="dt"><span id="dtn"></span><small id="dtb" style="font:500 15px Mukta,sans-serif;color:var(--mute)"></small></h2>
+    <div class="f"><label for="fParty">Family / party name</label><input id="fParty" placeholder="e.g. Sharma family, Hisar"></div>
+    <div class="f"><label>Side</label><div class="seg" id="fSide"></div></div>
+    <div class="f"><label for="fGuests">Guest names, one per line</label><textarea id="fGuests" rows="4"></textarea></div>
+    <div class="grid2">
+      <div class="f"><label for="fPhone">Contact number</label><input id="fPhone" inputmode="tel"></div>
+      <div class="f"><label for="fCap">Room capacity (persons)</label><input id="fCap" type="number" min="0" max="60"></div>
+      <div class="f"><label for="fIn">Check-in</label><select id="fIn"></select></div>
+      <div class="f"><label for="fOut">Check-out</label><select id="fOut"></select></div>
+    </div>
+    <div class="f"><label>Status</label><div class="seg" id="fStat"></div></div>
+    <div class="f"><label for="fNotes">Notes</label><input id="fNotes" placeholder="Extra mattress, ground floor needed, arriving late…"></div>
+    <div class="warnline" id="warn"></div>
+    <div class="acts">
+      <button type="button" class="btn warn" id="clr">Vacate room</button>
+      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span>
+    </div>
+  </form>
+</div>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import '/assets/shell.js';
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=(id,beds,label)=>({id,beds,label});
+const FLOORS=[
+ {name:'First block',tag:'Rooms 101–110',left:[R('105','1+1'),R('104','1+1'),R('103','2+1'),R('102','2+1'),R('101','','Office'),R('HALL','',"Hall 20'×20'")],
+  right:[R('106','2+1'),R('107','2+1'),R('108','2+2'),R('109','2+1'),R('110','2+2+2'),null]},
+ {name:'Second block',tag:'Rooms 201–210',left:[R('205','1+1'),R('204','1+1'),R('203','2+1'),R('202','2+1'),R('201','2+1'),null],
+  right:[R('206','2+1'),R('207','2+1'),R('208','2+2'),R('209','2+1'),R('210','2+2+2'),null]}];
+const ALL=FLOORS.flatMap(f=>[...f.left,...f.right]).filter(Boolean);
+const BY=Object.fromEntries(ALL.map(r=>[r.id,r]));
+const DATES=['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13','2026-12-14'];
+const dl=d=>+d.split('-')[2]+' Dec';
+const NIGHTS=['all','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12'];
+const SIDES=[['bride',"Bride's side"],['groom',"Groom's side"],['common','Common']];
+const STATS=[['reserved','Reserved'],['in','Checked in']];
+let S=Store.get('rooms'), F={night:'all',side:'all',q:''}, cur=null;
+Store.on('change',()=>{S=Store.get('rooms');render()});
+
+const bedsSum=id=>{const b=BY[id].beds;return b?b.split('+').reduce((a,x)=>a+ +x,0):0};
+const capOf=id=>(S.cap[id]!=null&&S.cap[id]!=='')?+S.cap[id]:bedsSum(id);
+const nameOf=id=>BY[id].label||'Room '+id;
+const on=(a,n)=>F.night==='all'||(a.inD&&a.outD&&a.inD<=n&&n<a.outD);
+const count=a=>(a.guests||[]).length;
+
+function match(id){const a=S.rooms[id];if(!F.q)return false;const q=F.q.toLowerCase();
+ return id.toLowerCase().includes(q)||(BY[id].label||'').toLowerCase().includes(q)||!!(a&&[a.party,a.phone,a.notes,...(a.guests||[])].join(' ').toLowerCase().includes(q))}
+function visible(id){const a=S.rooms[id];if(F.side!=='all'&&(!a||a.side!==F.side))return false;if(a&&F.night!=='all'&&!on(a,F.night))return F.side==='all';return true}
+
+function tile(r){
+ if(!r)return '<div class="cell lob"><span>Lobby</span></div>';
+ const a=S.rooms[r.id],cap=capOf(r.id),act=a&&on(a,F.night),n=a?count(a):0;
+ const cls=['room',act?'s-'+(a.side||'common'):'',act&&cap&&n>cap?'over':'',visible(r.id)?'':'dim',match(r.id)?'hit':''].join(' ');
+ const head=`<span class="no"><b>${esc(r.label||r.id)}</b><i>${r.beds?esc(r.beds)+' beds':cap?cap+' persons':'set capacity'}</i></span>`;
+ const body=act?`<span class="who">${esc(a.party||'Unnamed party')}</span><span class="pp">${n} of ${cap||'?'} · ${a.status==='in'?'checked in':'reserved'}</span><span class="meter"><div style="width:${cap?Math.min(100,n/cap*100):100}%"></div></span>`
+  :a?`<span class="free">Free this night · ${esc(a.party||'booked')} other nights</span>`:`<span class="free">Vacant</span>`;
+ return `<button class="${cls}" data-id="${esc(r.id)}" aria-label="${esc(nameOf(r.id))}">${head}${body}</button>`}
+
+function render(){
+ $('#floors').innerHTML=FLOORS.map(f=>`<div class="floor"><h2>${f.name}<small>${f.tag}</small></h2><div class="plan">${
+   f.left.map((r,i)=>`<div style="grid-column:1;grid-row:${i+1};display:grid">${tile(r)}</div><div style="grid-column:3;grid-row:${i+1};display:grid">${tile(f.right[i])}</div>`).join('')
+ }<div class="lobby"><span>LOBBY</span></div></div></div>`).join('');
+ const act=ALL.filter(r=>S.rooms[r.id]&&on(S.rooms[r.id],F.night));
+ const g=act.reduce((s,r)=>s+count(S.rooms[r.id]),0), cap=ALL.reduce((s,r)=>s+capOf(r.id),0), used=act.reduce((s,r)=>s+capOf(r.id),0);
+ const side=k=>act.filter(r=>S.rooms[r.id].side===k).reduce((s,r)=>s+count(S.rooms[r.id]),0);
+ $('#stats').innerHTML=[[act.length+' / '+ALL.length,'rooms allotted'],[g,'guests housed'],[Math.max(0,cap-used),'beds in vacant rooms'],[side('bride'),"bride's side guests"],[side('groom'),"groom's side guests"]]
+  .map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}${F.night!=='all'?' · night of '+dl(F.night):''}</span></div>`).join('');
+ $('#nights').innerHTML=NIGHTS.map(n=>`<button class="chip" type="button" data-n="${n}" aria-pressed="${F.night===n}">${n==='all'?'All':dl(n)}</button>`).join('');
+ $('#sides').innerHTML=[['all','All'],...SIDES].map(([k,l])=>`<button class="chip" type="button" data-s="${k}" aria-pressed="${F.side===k}">${l}</button>`).join('');
+ const rows=ALL.filter(r=>S.rooms[r.id]).filter(r=>F.side==='all'||S.rooms[r.id].side===F.side).filter(r=>on(S.rooms[r.id],F.night)).filter(r=>!F.q||match(r.id));
+ $('#reg').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Room</th><th>Family</th><th>Side</th><th>Guests</th><th>Stay</th><th>Contact</th><th>Notes</th></tr></thead><tbody>${
+  rows.map(r=>{const a=S.rooms[r.id];return `<tr><td class="nw"><b>${esc(r.label||r.id)}</b></td><td>${esc(a.party)}<br><span class="tag">${a.status==='in'?'Checked in':'Reserved'}</span></td><td>${esc((SIDES.find(s=>s[0]===a.side)||['',''])[1])}</td><td>${count(a)} · ${esc((a.guests||[]).join(', '))}</td><td class="nw">${a.inD?dl(a.inD)+' → '+dl(a.outD):''}</td><td class="nw">${esc(a.phone)}</td><td>${esc(a.notes)}</td></tr>`}).join('')
+ }</tbody></table>`:`<p class="empty">No rooms allotted${F.night!=='all'||F.side!=='all'||F.q?' for this filter':' yet — tap a room on the plan to start'}.</p>`;
+}
+
+function seg(el,opts,val){el.innerHTML=opts.map(([k,l])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${k===val}">${l}</button>`).join('');el.dataset.val=val}
+function open(id){
+ cur=id;const a=S.rooms[id]||{},r=BY[id];
+ $('#dtn').textContent=nameOf(id);$('#dtb').textContent=r.beds?r.beds+' beds':'';
+ $('#fParty').value=a.party||'';$('#fGuests').value=(a.guests||[]).join('\n');$('#fPhone').value=a.phone||'';$('#fNotes').value=a.notes||'';
+ $('#fCap').value=capOf(id)||'';
+ const opt=DATES.map(d=>`<option value="${d}">${dl(d)}</option>`).join('');$('#fIn').innerHTML=opt;$('#fOut').innerHTML=opt;
+ $('#fIn').value=a.inD||'2026-12-09';$('#fOut').value=a.outD||'2026-12-13';
+ seg($('#fSide'),SIDES,a.side||'bride');seg($('#fStat'),STATS,a.status||'reserved');
+ $('#clr').style.visibility=S.rooms[id]?'visible':'hidden';check();
+ $('#ov').classList.add('on');$('#fParty').focus()}
+function close(){$('#ov').classList.remove('on');const b=document.querySelector(`.room[data-id="${cur}"]`);cur=null;b&&b.focus()}
+const guests=()=>$('#fGuests').value.split('\n').map(s=>s.trim()).filter(Boolean);
+function check(){const n=guests().length,c=+$('#fCap').value||0,w=[];
+ if(c&&n>c)w.push(`${n} guests for ${c} places — add extra mattresses or move someone.`);
+ if($('#fOut').value<=$('#fIn').value)w.push('Check-out must be after check-in.');
+ $('#warn').textContent=w.join(' ')}
+const commit=()=>{Store.set('rooms',S);render()};
+
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-id],[data-n],[data-s],.seg .chip');if(!t)return;
+ if(t.dataset.id)open(t.dataset.id);
+ else if(t.dataset.n){F.night=t.dataset.n;render()}
+ else if(t.dataset.s){F.side=t.dataset.s;render()}
+ else{const p=t.parentElement;p.dataset.val=t.dataset.v;p.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===t))}});
+$('#q').addEventListener('input',e=>{F.q=e.target.value.trim();render()});
+['#fGuests','#fCap','#fIn','#fOut'].forEach(s=>$(s).addEventListener('input',check));
+$('#cancel').addEventListener('click',close);
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)close()});
+$('#frm').addEventListener('submit',e=>{e.preventDefault();if($('#fOut').value<=$('#fIn').value){check();return}
+ const id=cur,c=$('#fCap').value;
+ if(c===''||+c===bedsSum(id))delete S.cap[id];else S.cap[id]=+c;
+ S.rooms[id]={party:$('#fParty').value.trim(),side:$('#fSide').dataset.val,guests:guests(),phone:$('#fPhone').value.trim(),
+  inD:$('#fIn').value,outD:$('#fOut').value,status:$('#fStat').dataset.val,notes:$('#fNotes').value.trim()};
+ close();commit()});
+$('#clr').addEventListener('click',()=>{delete S.rooms[cur];close();commit()});
+
+async function copy(txt,btn){const o=btn.textContent;
+ try{await navigator.clipboard.writeText(txt);btn.textContent='Copied'}catch(e){btn.textContent='Copy blocked'}
+ setTimeout(()=>btn.textContent=o,1800)}
+$('#copyAll').addEventListener('click',e=>{const L=['*Aggarwal Sadan – room allotment*',''];
+ ALL.filter(r=>S.rooms[r.id]).forEach(r=>{const a=S.rooms[r.id];L.push(`${r.label||'Room '+r.id}: ${a.party||'—'} (${count(a)}) ${a.inD?dl(a.inD)+'–'+dl(a.outD):''}${a.phone?' · '+a.phone:''}`);if(count(a))L.push('   '+a.guests.join(', '))});
+ copy(L.join('\n'),e.target)});
+$('#copyFree').addEventListener('click',e=>{const n=F.night==='all'?null:F.night;
+ const v=ALL.filter(r=>{const a=S.rooms[r.id];return !a||(n&&!on(a,n))}).map(r=>`${r.label||r.id}${r.beds?' ('+r.beds+')':''}`);
+ copy(`Vacant rooms${n?' on night of '+dl(n):''}: `+(v.join(', ')||'none'),e.target)});
+
+render();
+</script>
+</body>
+</html>
