@@ -372,14 +372,16 @@ const firstName = n => String(n || '').split(/[\s@]/)[0] || 'Someone';
 let act = null;
 if (mainEl && here in LOG_SECTIONS) {
   act = document.createElement('section');
-  act.className = 'accordion activity edit-only mt-4';
+  act.className = 'accordion activity super-only mt-4';
   act.innerHTML = `<div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#actlog" aria-expanded="false" aria-controls="actlog">
     <i class="bi bi-clock-history me-2"></i><span class="fw-bold">Activity</span><span class="ms-2 small text-mute" id="actCount"></span></button></h2>
     <div id="actlog" class="accordion-collapse collapse"><div class="accordion-body p-0"><div id="actList"></div></div></div></div>`;
   mainEl.appendChild(act);
 }
 function drawActivity() {
-  if (!act || !Store.canEdit()) return;
+  if (!act) return;
+  act.hidden = !Store.isSuper();
+  if (act.hidden) return;
   const sec = LOG_SECTIONS[here] && (here === '/admins' ? LOG_SECTIONS[here] : LOG_SECTIONS[here].map(s => Store.sec(s)));
   const L = Store.logs(sec);
   act.querySelector('#actCount').textContent = L.length ? `${L.length} change${L.length > 1 ? 's' : ''} · last ${ago(L[0].at)} by ${firstName(L[0].by)}` : 'no changes yet';

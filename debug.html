@@ -73,7 +73,7 @@ async function run(){
    rooms:'Aggarwal Sadan rooms (groom)',rooms__p:'Groom room phones & notes',rooms_b:"Bride's rooms",rooms_b__p:"Bride's room phones & notes",checklists:'Groom checklists',checklists_b:"Bride's checklists",contacts:'Groom contacts',contacts_b:"Bride's contacts",log:'Activity (joint)',log_g:'Activity (groom)',log_b:'Activity (bride)'};
   const lines=[];let bad=0;
   for(const s of ['schedule','schedule_g','schedule_b','schedule__p','schedule__pg','schedule__pb','rooms','rooms__p','rooms_b','rooms_b__p','checklists','checklists_b','contacts','contacts_b','log','log_g','log_b']){
-   const exp=s==='log_g'?side!=='bride':s==='log_b'?side!=='groom':may(s);
+   const exp=s.startsWith('log')?side==='':may(s);   // activity log: super admin only
    let got;
    try{ if(s.startsWith('log'))await timeout(fs.getDocs(fs.query(fs.collection(db,s),fs.limit(1))),15000,'read'); else await timeout(fs.getDocFromServer(fs.doc(db,'planner',s)),15000,'read'); got=true }
    catch(e){ if(/permission/i.test(errText(e)))got=false; else {lines.push(`?  ${NAME[s]}: ${errText(e)}`);continue} }

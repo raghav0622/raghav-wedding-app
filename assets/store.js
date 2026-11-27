@@ -325,7 +325,7 @@ export const Store = {
     waiting.add('_messages');
     // live activity log (admins only)
     // log = joint things; log_g / log_b = one side's rooms, checklists and functions
-    if (this.canEdit()) {
+    if (this.isSuper()) {
       const cols = {};
       const cols2 = ['log', ...(this.canRead('rooms') ? ['log_g'] : []), ...(this.canRead('rooms_b') ? ['log_b'] : [])];
       for (const c of cols2) {
@@ -446,6 +446,8 @@ export const Store = {
   },
 
   // ---- activity log: who did what, in plain words (admins only) ----
+  // the activity log is for the super admin only
+  isSuper() { const u = this.user(); return this.mode === 'local' || (!!u && (u.email || '').toLowerCase() === SUPER_ADMIN); },
   logs(sections) { const L = cache._log || []; return sections ? L.filter(x => sections.includes(x.section)) : L.slice(); },
   // group: 'groom' / 'bride' / 'both' for schedule lines (which side's function changed)
   log(section, lines, group) {
@@ -453,7 +455,7 @@ export const Store = {
     const col = /_b$/.test(section) || group === 'bride' ? 'log_b' : SIDED.includes(section) || group === 'groom' ? 'log_g' : 'log';
     const u = this.user(), at = new Date().toISOString(), by = u ? (u.displayName || u.email) : 'You';
     const rows = lines.map((text, i) => ({ at, by, email: (u?.email || '').toLowerCase(), uid: u?.uid || 'local', section, text, n: i }));
-    cache._log = [...rows.slice().reverse().map(r => ({ ...r, col, id: 'tmp-' + id() })), ...(cache._log || [])].slice(0, 600);
+    if (this.isSuper()) cache._log = [...rows.slice().reverse().map(r => ({ ...r, col, id: 'tmp-' + id() })), ...(cache._log || [])].slice(0, 600);
     writeCache(); emit('log'); emit('action', lines.length > 1 ? `${lines[0]} (+${lines.length - 1} more)` : lines[0]);
     if (!this.canSync() && this.mode !== 'local') { logQueue.push(...rows.map(r => ({ ...r, col }))); return; }
     if (col !== 'log' && !this.canRead(col === 'log_b' ? 'rooms_b' : 'rooms')) return;   // e.g. a groom-side admin touching a bride's-side function

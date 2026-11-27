@@ -5,7 +5,8 @@ rules_version = '2';
 // - Everyone (signed in or not): the public programme (schedule = joint, schedule_g / schedule_b = each side's) and messages.
 //   A side's admins can't read the other side's programme (schedule_g / schedule_b).
 //   Family-only functions, nek/shagun, duties and notes are NOT in the public programme.
-// - Admins: everything joint — joint functions' private details, the admins list, the shared activity log.
+// - Admins: everything joint — joint functions' private details, the admins list.
+// - Activity log (log, log_g, log_b): read by the super admin only; admins' changes are added to it.
 // - Groom's side admins only: Aggarwal Sadan rooms (rooms), groom checklists, groom contacts, groom functions' private details,
 //   groom activity log (log_g).
 // - Bride's side admins only: bride rooms (rooms_b), bride checklists, bride contacts, bride functions' private details,
@@ -72,21 +73,21 @@ service cloud.firestore {
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 600;
     }
-    // activity log: joint changes. Nobody can edit entries; only the super admin can remove
-    // (used once, to move old room/checklist entries into the side logs below)
+    // activity log: only the super admin can read it. Admins add entries as they make changes; nobody can edit them;
+    // only the super admin can remove (used once, to move old room/checklist entries into the side logs below)
     match /log/{id} {
-      allow read: if admin();
+      allow read: if superAdmin();
       allow create: if admin() && validLog();
       allow update: if false;
       allow delete: if superAdmin();
     }
     match /log_g/{id} {
-      allow read: if groomSide();
+      allow read: if superAdmin();
       allow create: if groomSide() && validLog();
       allow update, delete: if false;
     }
     match /log_b/{id} {
-      allow read: if brideSide();
+      allow read: if superAdmin();
       allow create: if brideSide() && validLog();
       allow update, delete: if false;
     }
