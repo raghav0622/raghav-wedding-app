@@ -163,7 +163,7 @@ export const Store = {
     user = u;
     const { fs, db } = fb;
     // admins list first (decides what this person may read). Public parts are readable without signing in.
-    if (!u) { cache._admins = []; cache._messages = []; for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
+    if (!u) { cache._admins = []; for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
     else await new Promise(res => {
       let first = true;
       unsub.push(fs.onSnapshot(fs.doc(db, 'config', 'admins'), snap => {
@@ -178,8 +178,7 @@ export const Store = {
       if (ADMIN_ONLY.includes(s) && !this.canEdit()) { cache[s] = { data: fresh(s), rev: 0, dirty: false }; continue; }
       unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => this._remote(s, snap), fail));
     }
-    // live messages (admins only)
-    if (!this.canEdit()) { cache._messages = []; emit('change'); return; }
+    // live messages: everyone can read, only admins post (see firestore.rules)
     const q = fs.query(fs.collection(db, 'messages'), fs.orderBy('at', 'desc'), fs.limit(200));
     unsub.push(fs.onSnapshot(q, snap => {
       cache._messages = snap.docs.map(d => ({ id: d.id, ...d.data() })); writeCache(); emit('change');

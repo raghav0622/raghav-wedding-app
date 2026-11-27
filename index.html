@@ -37,7 +37,7 @@
 <main class="container page">
   <div class="position-relative mb-4" style="max-width:680px">
     <i class="bi bi-search position-absolute text-mute" style="left:14px;top:13px"></i>
-    <input id="find" class="form-control ps-5 shadow-sm" type="search" placeholder="Search functions, checklists, rooms…" aria-label="Search everything">
+    <input id="find" class="form-control ps-5 shadow-sm" type="search" placeholder="Search functions, checklists…" aria-label="Search everything">
     <div class="list-group mt-2 shadow-sm" id="found" hidden></div>
   </div>
 
@@ -50,7 +50,7 @@
     <div class="col-lg-5">
       <h2 class="mb-2">At a glance</h2>
       <div class="row row-cols-2 g-3 anim" id="glance"></div>
-      <div class="card mt-3 p-3 edit-only lift" id="lastMsg"></div>
+      <div class="card mt-3 p-3" id="lastMsg"></div>
       <a class="btn btn-outline-secondary w-100 mt-3" href="/guest"><i class="bi bi-envelope-heart"></i>Guest programme page</a>
     </div>
   </div>
@@ -87,7 +87,10 @@ function glance(){
  if(Store.canEdit()){const T=Store.get('tasks').items||[];tiles.unshift(['/rooms','building','Rooms',R.length+' / 21','allotted']);tiles.push(['/tasks','list-check','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`])}
  $('#glance').innerHTML=tiles.map(([h,i,t,b,s])=>`<div class="col"><a class="card p-3 h-100 text-decoration-none text-reset lift" href="${h}"><i class="bi bi-${i} fs-4" style="color:var(--bs-primary)"></i><div class="fw-bold mt-1">${t}</div><div style="font:400 28px/1.1 'Rozha One',serif">${esc(b)}</div><div class="small text-mute">${esc(s)}</div></a></div>`).join('');
  const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];
- $('#lastMsg').innerHTML=`<div class="d-flex justify-content-between align-items-baseline"><h3 class="h5 m-0" style="font-family:'Rozha One',serif">Messages</h3><a href="/messages" class="small fw-semibold">Open <i class="bi bi-arrow-right"></i></a></div>`+(m?`<p class="mt-2 mb-1" style="white-space:pre-line">${esc(m.text.length>160?m.text.slice(0,160)+'…':m.text)}</p><div class="small text-mute">${esc(m.by)}</div>`:'<p class="text-mute mt-2 mb-0">No messages yet.</p>')}
+ const when=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+ const top3=M.slice(0,3);
+ $('#lastMsg').innerHTML=`<div class="d-flex justify-content-between align-items-baseline"><h3 class="h5 m-0" style="font-family:'Rozha One',serif"><i class="bi bi-chat-heart me-1" style="color:var(--bs-primary)"></i>Messages</h3>${Store.canEdit()?'<a href="/messages" class="small fw-semibold">Post / manage <i class="bi bi-arrow-right"></i></a>':''}</div>`+
+  (top3.length?top3.map(x=>`<div class="mt-2 pt-2 border-top"><div class="d-flex justify-content-between gap-2 small"><b>${x.pinned?'<i class="bi bi-pin-angle-fill" style="color:var(--mari)"></i> ':''}${esc(x.by)}</b><span class="text-mute text-nowrap">${when(x.at)}</span></div><p class="mb-0 mt-1" style="white-space:pre-line;overflow-wrap:anywhere">${esc(x.text.length>220?x.text.slice(0,220)+'…':x.text)}</p></div>`).join(''):'<p class="text-mute mt-2 mb-0">No messages yet.</p>')}
 
 function find(q){q=q.toLowerCase();const out=[];const has=(...v)=>v.join(' ').toLowerCase().includes(q);const add=(page,label,title,sub)=>out.push({page,label,title,sub});
  if(Store.canEdit())Object.entries(Store.get('rooms').rooms||{}).forEach(([k,a])=>{if(has(k,a.party,a.phone,(a.guests||[]).join(' ')))add('/rooms','Room',(k==='HALL'?'Hall':'Room '+k)+' · '+(a.party||''),a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'')});
