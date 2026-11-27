@@ -97,10 +97,11 @@ function status() {
   }
   if (!cloud) return msg('Saved on this device');
   if (!u) return msg('');
+  if (Store.state() === 'error') return msg('Problem — ' + Store.error());
   if (!edit) return msg('View only · live');
   const st = Store.state();
   if (st === 'saving') return msg('Saving…');
-  if (st === 'error') return msg('Not saved (' + Store.error() + ')');
+  if (st === 'error') return msg('Not saved — ' + Store.error());
   const ls = Store.lastSaved();
   msg(st === 'saved' ? 'All changes saved ✓' : ls ? `Last change ${fmt(ls.at)} · ${ls.by}` : 'Live');
 }

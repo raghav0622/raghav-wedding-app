@@ -48,6 +48,14 @@ let state = 'idle';        // idle | saving | saved | error
 let lastError = '';
 
 function setState(s, err = '') { state = s; lastError = err; emit('status'); }
+function why(err) {
+  const c = (err && (err.code || err.message)) || String(err);
+  if (/permission/.test(c)) return 'permission denied: publish firestore.rules in Firebase and check you are signed in as an admin';
+  if (/not-found|does not exist|NOT_FOUND/i.test(c)) return 'Firestore database not created yet';
+  if (/no connection|unavailable|offline/i.test(c)) return 'cannot reach Firebase (no internet, or Firestore database not created)';
+  return c;
+}
+function fail(err) { console.error('[planner]', err); setState('error', why(err)); }
 
 export const Store = {
   mode: 'local',
@@ -101,19 +109,19 @@ export const Store = {
         cache._admins = snap.exists() ? (snap.data().emails || []) : [];
         writeCache(); emit('status'); emit('change');
         if (first) { first = false; res(); }
-      }, err => { emit('error', err); if (first) { first = false; res(); } }));
+      }, err => { fail(err); if (first) { first = false; res(); } }));
     });
     ready = true; emit('status');
     // live sections
     for (const s of SECTIONS) {
       if (ADMIN_ONLY.includes(s) && !this.canEdit()) { cache[s] = { data: fresh(s), rev: 0, dirty: false }; continue; }
-      unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => this._remote(s, snap), err => emit('error', err)));
+      unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => this._remote(s, snap), fail));
     }
     // live messages
     const q = fs.query(fs.collection(db, 'messages'), fs.orderBy('at', 'desc'), fs.limit(200));
     unsub.push(fs.onSnapshot(q, snap => {
       cache._messages = snap.docs.map(d => ({ id: d.id, ...d.data() })); writeCache(); emit('change');
-    }, err => emit('error', err)));
+    }, fail));
     if (this.pending() && this.canEdit()) this.flush();   // changes made offline / before closing
   },
 
@@ -164,7 +172,7 @@ export const Store = {
       writeCache();
       setState(this.pending() ? 'saving' : 'saved');
     } catch (err) {
-      setState('error', err.code || err.message || String(err));
+      fail(err);
     } finally {
       saving = false;
       if (this.pending() && state !== 'error') timer = setTimeout(() => this.flush(), SAVE_DELAY);

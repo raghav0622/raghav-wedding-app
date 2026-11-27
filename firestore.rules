@@ -26,7 +26,7 @@ service cloud.firestore {
       allow write: if admin() && request.resource.data.emails is list;
     }
     match /planner/{section} {
-      allow read: if section == 'tasks' ? admin() : signedIn();
+      allow read: if (section == 'tasks' && admin()) || (section != 'tasks' && signedIn());
       allow write: if admin();
     }
     match /messages/{id} {
