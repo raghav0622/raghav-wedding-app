@@ -187,6 +187,10 @@ Store.on('status', status);
 Store.on('error', e => msg('Cloud error: ' + (e.code || e.message || e), 'err'));
 
 $('#auth').addEventListener('click', async () => {
+  if (Store.user()) {
+    const u = Store.user();
+    if (!await ask(`Sign out${u.email ? ' of ' + u.email : ''}? You'll be in view mode until you sign in again.`, 'Sign out')) return;
+  }
   const b = $('#auth'); const html = b.innerHTML; b.disabled = true;
   b.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>' + (Store.user() ? 'Signing out' : 'Opening Google') + '</span>';
   const out = !!Store.user();
