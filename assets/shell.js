@@ -129,7 +129,17 @@ function drawDataSide(adm, canSwitch) {
 Store.on('dataside', () => { status(); if (typeof drawActivity === 'function') drawActivity(); });
 const block = document.createElement('section');
 block.className = 'container page';
-block.innerHTML = '<div class="card p-4 text-center"><i class="bi bi-shield-lock display-6 text-mute"></i><h2 class="mt-2">Admins only</h2><p class="text-mute mb-3">Sign in with an admin Google account to open this page.</p><div><a class="btn btn-primary" href="/">Go to Home</a></div></div>';
+block.innerHTML = '<div class="card p-4 text-center lock-card"><i class="bi bi-shield-lock display-6 text-mute"></i><h2 class="mt-2">Admins only</h2><p class="text-mute mb-3" id="lockTxt"></p><div class="d-flex flex-wrap gap-2 justify-content-center"><button class="btn btn-primary" type="button" id="lockAuth"></button><a class="btn btn-outline-secondary" href="/">Go to Home</a></div></div>';
+block.querySelector('#lockAuth').addEventListener('click', async () => {
+  if (Store.user()) { try { sessionStorage.removeItem('mr-hi'); } catch (e) {} await Store.signOut(); }   // switch account: out first, then pick the admin one
+  $('#auth').click();
+});
+function drawLock() {
+  const u = Store.user();
+  block.querySelector('#lockTxt').textContent = u ? `${u.email} is not an admin. Sign in with an admin Google account to open this page.` : 'Sign in with an admin Google account to open this page.';
+  block.querySelector('#lockAuth').innerHTML = u ? '<i class="bi bi-arrow-left-right"></i>Use another account' : '<i class="bi bi-google"></i>Sign in';
+  block.querySelector('#lockAuth').hidden = Store.mode !== 'cloud';
+}
 
 // ---------- confirm dialog ----------
 const dlg = document.createElement('div');
@@ -198,7 +208,9 @@ function status() {
   const main = document.querySelector('main');
   if (adminOnly && main) {
     main.hidden = !edit;                       // never show an admin page until an admin is confirmed
+    document.body.classList.toggle('gated', !edit);   // …nor its header figures (counts, side, totals)
     const blocked = Store.ready() && !edit;
+    if (blocked) drawLock();
     if (blocked && !block.isConnected) main.after(block);
     if (!blocked) block.remove();
   }

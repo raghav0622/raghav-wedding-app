@@ -8,6 +8,7 @@ import { firebaseConfig } from './firebase-config.js';
 import { describe } from './audit.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+let useRedirect = false;   // home-screen app with working sign-in forwarding: whole-page sign-in
 const APP_MODE = typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
 const KEY = 'raghavkimehak:v3';
 // Private fields (phone numbers, notes) of public pages are stored in a separate
@@ -281,7 +282,18 @@ export const Store = {
       // Home-screen app: Google sign-in goes through this site's own address (/__/auth, proxied to Firebase by vercel.json),
       // because a popup or a hop to another website loses the sign-in there (iPhone especially).
       const cfg = { ...firebaseConfig };
-      if (APP_MODE && /vercel\.app$/.test(location.hostname)) cfg.authDomain = location.host;
+      // only if the forwarding really works (otherwise those pages would 404): check once, then remember
+      if (APP_MODE && /vercel\.app$/.test(location.hostname)) {
+        let okProxy = null; try { okProxy = sessionStorage.getItem('mr-authproxy'); } catch (e) {}
+        if (okProxy === null) {
+          okProxy = await Promise.race([
+            fetch('/__/auth/handler', { method: 'GET', cache: 'no-store' }).then(r => r.ok && /html/.test(r.headers.get('content-type') || '') ? '1' : '0').catch(() => '0'),
+            new Promise(r => setTimeout(() => r('0'), 2500)),
+          ]);
+          try { sessionStorage.setItem('mr-authproxy', okProxy); } catch (e) {}
+        }
+        if (okProxy === '1') { cfg.authDomain = location.host; useRedirect = true; }
+      }
       const a = app.initializeApp(cfg);
       // No Firestore IndexedDB persistence: it can stall on iPhone and silently block saving.
       // This file keeps its own copy in localStorage for offline viewing instead.
@@ -320,7 +332,12 @@ export const Store = {
     for (const s of SECTIONS) {
       if (!this.canRead(s)) { cache[s] = { data: fresh(s), rev: 0, dirty: false }; continue; }   // never keep what this person may not see
       waiting.add(s);
-      unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => { this._remote(s, snap); got(s); }, err => { fail(err); got(s); }));
+      unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => { this._remote(s, snap); got(s); }, err => {
+        // refused by the rules (e.g. rules not published yet): show nothing for this part, keep everything else working
+        if (err && err.code === 'permission-denied') { console.warn('[planner] no access to', s); cache[s] = { data: fresh(s), rev: 0, dirty: false }; writeCache(); emit('change'); }
+        else fail(err);
+        got(s);
+      }));
     }
     waiting.add('_messages');
     // live activity log (admins only)
@@ -422,7 +439,7 @@ export const Store = {
     const { au, auth } = fb;
     const p = new au.GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
-    if (APP_MODE) return au.signInWithRedirect(auth, p);          // home-screen app: whole-page sign-in
+    if (useRedirect) return au.signInWithRedirect(auth, p);       // home-screen app: whole-page sign-in through this site's address
     try { await au.signInWithPopup(auth, p); }
     catch (e) { if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(e.code)) await au.signInWithRedirect(auth, p); else throw e; }
   },
