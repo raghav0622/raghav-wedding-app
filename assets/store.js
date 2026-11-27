@@ -17,7 +17,11 @@ const PRIVATE = { rooms: ['phone', 'notes'], rooms_b: ['phone', 'notes'], schedu
 // "rooms_b" / "checklists_b" = bride's side. Pages just ask for "rooms" and get their own side's copy.
 export const SIDED = ['rooms', 'checklists'];
 const BASE = ['rooms', 'rooms_b', 'schedule', 'contacts', 'checklists', 'checklists_b'];
-const SECTIONS = [...BASE, ...Object.keys(PRIVATE).map(s => s + '__p')];
+// schedule private fields (nek, duties, notes) and family-only functions are split by the function's side:
+// schedule__p = joint functions (all admins), schedule__pg = groom's side, schedule__pb = bride's side
+const SCHED_P = ['schedule__p', 'schedule__pg', 'schedule__pb'];
+const SECTIONS = [...BASE, ...Object.keys(PRIVATE).filter(s => s !== 'schedule').map(s => s + '__p'), ...SCHED_P];
+const isPriv = s => /__p[gb]?$/.test(s);
 export const DATA_SECTIONS = BASE;
 // Admins (signed in with Google) can change everything and see all private data.
 // Everyone else - signed in or not - can only view the public parts.
@@ -29,8 +33,11 @@ export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamr
 export const SUPER_ADMIN = 'iamraghavgoyal@gmail.com';
 export const BRIDE_ADMINS = ['mehakmitruka@gmail.com'];
 export const adminSide = email => { email = (email || '').toLowerCase(); return email === SUPER_ADMIN ? '' : BRIDE_ADMINS.includes(email) ? 'bride' : 'groom'; };
+// documents only one side may read (must match firestore.rules)
+export const BRIDE_ONLY = s => /^(rooms|checklists)_b(__p)?$/.test(s) || s === 'schedule__pb';
+export const GROOM_ONLY = s => /^(rooms|checklists)(__p)?$/.test(s) || s === 'schedule__pg';
 // sections only admins can read (must match privateSection() in firestore.rules)
-const ADMIN_ONLY = ['rooms', 'rooms_b', 'contacts', 'checklists', 'checklists_b', ...Object.keys(PRIVATE).map(s => s + '__p')];
+const ADMIN_ONLY = ['rooms', 'rooms_b', 'contacts', 'checklists', 'checklists_b', 'rooms__p', 'rooms_b__p', ...SCHED_P];
 // where the records live inside each section with private fields
 const recs = (s, d) => s.startsWith('rooms') ? Object.entries(d.rooms || {}) : ((s === 'schedule' ? d.events : s.startsWith('checklists') ? d.lists : d.items) || []).map(x => [x.id, x]);
 const SAVE_DELAY = 700;         // ms after the last change
@@ -47,11 +54,11 @@ const fresh = s => (DEFAULTS[s] || (() => ({})))();
 
 // ---- merging: when someone else saved first, combine instead of throwing changes away ----
 const LISTKEY = { rooms: 'rooms', rooms_b: 'rooms', schedule: 'events', checklists: 'lists', checklists_b: 'lists' };
-const listOf = (s, d) => s.endsWith('__p') ? d : (d || {})[LISTKEY[s] || 'items'];
+const listOf = (s, d) => isPriv(s) ? d : (d || {})[LISTKEY[s] || 'items'];
 const idsOf = (s, d) => { const l = listOf(s, d); return !l ? [] : Array.isArray(l) ? l.map(x => x && x.id).filter(Boolean) : Object.keys(l); };
 function merge(s, remote, local, deleted) {
   const del = new Set(deleted || []);
-  if (s.endsWith('__p')) { const out = { ...(remote || {}), ...(local || {}) }; del.forEach(k => delete out[k]); return out; }
+  if (isPriv(s)) { const out = { ...(remote || {}), ...(local || {}) }; del.forEach(k => delete out[k]); return out; }
   const k = LISTKEY[s] || 'items';
   const out = { ...(remote || {}), ...(local || {}) };            // other fields: local wins
   for (const [f, v] of Object.entries(remote || {})) if (f !== k && v && typeof v === 'object' && !Array.isArray(v) && local && local[f] && typeof local[f] === 'object') out[f] = { ...v, ...local[f] };
@@ -135,17 +142,48 @@ export const Store = {
   get(s, raw) {
     if (!raw) s = this.sec(s);
     const d = structuredClone(entry(s).data);
-    if (PRIVATE[s] && this.canEdit()) {           // admins: merge private fields back in
+    if (s === 'schedule' && this.canEdit()) {     // admins: add private fields + family-only functions they may see
+      d.events ||= [];
+      for (const ps of SCHED_P) {
+        if (!this.canRead(ps)) continue;
+        for (const [k, x] of Object.entries(entry(ps).data || {})) {
+          if (x && x._fam) { if (!d.events.some(e => e.id === k)) { const ev = structuredClone(x); delete ev._fam; d.events.push({ ...ev, id: k }); } }
+          else { const ev = d.events.find(e => e.id === k); if (ev) Object.assign(ev, structuredClone(x)); }
+        }
+      }
+    } else if (PRIVATE[s] && this.canEdit() && this.canRead(s + '__p')) {   // admins: merge private fields back in
       const p = entry(s + '__p').data || {};
       for (const [k, r] of recs(s, d)) if (p[k]) Object.assign(r, p[k]);
     }
     return d;
+  },
+  // may this person read this document? (mirrors firestore.rules)
+  canRead(s) {
+    if (!ADMIN_ONLY.includes(s)) return true;
+    if (!this.canEdit()) return false;
+    if (this.mode === 'local') return true;
+    const side = adminSide(this.user()?.email);
+    if (!side) return true;                          // super admin
+    if (BRIDE_ONLY(s)) return side === 'bride';
+    if (GROOM_ONLY(s)) return side === 'groom';
+    return true;
+  },
+  // which private document a function's hidden details go to
+  _schedDoc(e) {
+    const ps = e.side === 'groom' ? 'schedule__pg' : e.side === 'bride' ? 'schedule__pb' : 'schedule__p';
+    return this.canRead(ps) ? ps : 'schedule__p';
   },
   // once everything has loaded for an admin: move any private fields still sitting in a public
   // document (saved before they became private) into the admin-only "__p" document
   _tidy() {
     if (!this.canEdit() || this.mode !== 'cloud') return;
     for (const s of Object.keys(PRIVATE)) if (this.hasPrivate(s, entry(s).data)) this.set(s, this.get(s, true), { silent: true, raw: true });
+    // super admin: one side's function details still sitting in the joint document → move them to that side's document
+    if (this.canRead('schedule__pg') && this.canRead('schedule__pb')) {
+      const ev = entry('schedule').data.events || [], jp = entry('schedule__p').data || {};
+      if (Object.keys(jp).some(k => { const e = ev.find(x => x.id === k) || jp[k]; return e && (e.side === 'groom' || e.side === 'bride'); }))
+        this.set('schedule', this.get('schedule', true), { silent: true, raw: true });
+    }
     // one-time fixes to saved data (each runs once, then is remembered in rooms.fixes)
     const R = this.get('rooms', true), fixes = R.fixes || [];
     if (!fixes.includes('swap-210-211')) {      // Aggarwal Sadan: 210 and 211 were the wrong way round
@@ -153,13 +191,25 @@ export const Store = {
       R.fixes = [...fixes, 'swap-210-211']; this.set('rooms', R, { raw: true });
     }
   },
-  hasPrivate(s, d) { return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
+  hasPrivate(s, d) { if (s === 'schedule' && (d.events || []).some(e => e.private)) return true; return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
   set(s, data, opts = {}) {
     if (!this.canEdit()) return;
     if (!opts.raw) s = this.sec(s);
+    if (!this.canRead(s)) return;
     const before = opts.silent ? null : this.get(s, true);   // for the activity log
     const full = data;
-    if (PRIVATE[s]) {                              // split private fields out
+    if (s === 'schedule') {                        // split: public part / private parts by side
+      const pub = structuredClone(data), parts = Object.fromEntries(SCHED_P.map(p => [p, {}]));
+      pub.events = (pub.events || []).filter(e => {
+        const doc = parts[this._schedDoc(e)];
+        if (e.private) { const x = { ...e, _fam: 1 }; delete x.id; doc[e.id] = x; return false; }   // family-only: whole function is private
+        const x = {}; PRIVATE.schedule.forEach(f => { if (Array.isArray(e[f]) ? e[f].length : e[f]) x[f] = e[f]; delete e[f]; });
+        if (Object.keys(x).length) doc[e.id] = x;
+        return true;
+      });
+      for (const p of SCHED_P) if (this.canRead(p)) { const pe = entry(p); noteDeleted(p, pe, parts[p]); pe.data = parts[p]; pe.dirty = true; }
+      data = pub;
+    } else if (PRIVATE[s]) {                       // split private fields out
       const pub = structuredClone(data), priv = {};
       for (const [k, r] of recs(s, pub)) {
         const x = {}; PRIVATE[s].forEach(f => { if (Array.isArray(r[f]) ? r[f].length : r[f]) x[f] = r[f]; delete r[f]; });
@@ -169,7 +219,13 @@ export const Store = {
       data = pub;
     }
     const e = entry(s); noteDeleted(s, e, data); e.data = data; e.dirty = true; writeCache();
-    if (before) this.log(s, describe(s.replace(/_b$/, ''), before, full));
+    if (before && s === 'schedule') {           // log each side's functions where only that side can read it
+      const grp = e => e.side === 'groom' ? 'groom' : e.side === 'bride' ? 'bride' : 'both';
+      for (const g of ['both', 'groom', 'bride']) {
+        const pick = d => ({ ...d, events: (d.events || []).filter(e => grp(e) === g) });
+        this.log(s, describe('schedule', pick(before), pick(full)), g);
+      }
+    } else if (before) this.log(s, describe(s.replace(/_b$/, ''), before, full));
     if (this.canSync()) { clearTimeout(timer); setState('saving'); timer = setTimeout(() => this.flush(), SAVE_DELAY); }
     else emit('status');
   },
@@ -214,36 +270,53 @@ export const Store = {
     user = u; provisional = null; saveSession(u); authKnown();
     const { fs, db } = fb;
     // admins list first (decides what this person may read). Public parts are readable without signing in.
-    if (!u) { cache._admins = []; cache._log = []; for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
+    cache._log = [];
+    if (!u) { cache._admins = []; for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
     else await new Promise(res => {
       let first = true;
       unsub.push(fs.onSnapshot(fs.doc(db, 'config', 'admins'), snap => {
         cache._admins = snap.exists() ? (snap.data().emails || []) : [];
         writeCache(); emit('status'); emit('change');
         if (first) { first = false; res(); }
-      }, err => { fail(err); if (first) { first = false; res(); } }));
+      }, err => {
+        // only admins may read the admins list: anyone else is simply not an admin
+        if (err && err.code === 'permission-denied') { cache._admins = []; writeCache(); emit('status'); emit('change'); }
+        else fail(err);
+        if (first) { first = false; res(); }
+      }));
     });
     ready = true; emit('status');
     // live sections
     loaded = false; waiting = new Set();
     for (const s of SECTIONS) {
-      if (ADMIN_ONLY.includes(s) && !this.canEdit()) { cache[s] = { data: fresh(s), rev: 0, dirty: false }; continue; }
+      if (!this.canRead(s)) { cache[s] = { data: fresh(s), rev: 0, dirty: false }; continue; }   // never keep what this person may not see
       waiting.add(s);
       unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => { this._remote(s, snap); got(s); }, err => { fail(err); got(s); }));
     }
     waiting.add('_messages');
     // live activity log (admins only)
+    // log = joint things; log_g / log_b = one side's rooms, checklists and functions
     if (this.canEdit()) {
-      const lq = fs.query(fs.collection(db, 'log'), fs.orderBy('at', 'desc'), fs.limit(400));
-      unsub.push(fs.onSnapshot(lq, snap => { cache._log = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((x, y) => y.at.localeCompare(x.at) || (y.n || 0) - (x.n || 0)); writeCache(); emit('log'); }, err => console.error('[log]', err)));
-    } else cache._log = [];
+      const cols = {};
+      const cols2 = ['log', ...(this.canRead('rooms') ? ['log_g'] : []), ...(this.canRead('rooms_b') ? ['log_b'] : [])];
+      for (const c of cols2) {
+        const lq = fs.query(fs.collection(db, c), fs.orderBy('at', 'desc'), fs.limit(400));
+        unsub.push(fs.onSnapshot(lq, snap => {
+          cols[c] = snap.docs.map(d => ({ id: d.id, col: c, ...d.data() }))
+            .filter(x => c !== 'log' || !SIDED.includes(String(x.section || '').replace(/_b$/, '')) || this.canRead(x.section));   // older entries saved before the split
+          cache._log = Object.values(cols).flat().sort((x, y) => y.at.localeCompare(x.at) || (y.n || 0) - (x.n || 0)).slice(0, 600);
+          writeCache(); emit('log');
+        }, err => console.error('[log]', err)));
+      }
+      if (!adminSide(u?.email) && u) this._moveOldLogs();
+    }
     // live messages: everyone can read, only admins post (see firestore.rules)
     const q = fs.query(fs.collection(db, 'messages'), fs.orderBy('at', 'desc'), fs.limit(200));
     unsub.push(fs.onSnapshot(q, snap => {
       cache._messages = snap.docs.map(d => ({ id: d.id, ...d.data() })); writeCache(); emit('change'); got('_messages');
     }, err => { fail(err); got('_messages'); }));
     if (this.pending() && this.canEdit()) this.flush();   // changes made offline / before closing
-    if (logQueue.length && this.canEdit()) { const q = logQueue; logQueue = []; q.forEach(r => fs.addDoc(fs.collection(db, 'log'), { ...r, uid: user.uid, email: (user.email || '').toLowerCase() }).catch(err => console.error('[log]', err))); } else logQueue = [];
+    if (logQueue.length && this.canEdit()) { const q = logQueue; logQueue = []; q.forEach(r => { const { col, ...row } = r; if (col === 'log' || this.canRead(col === 'log_b' ? 'rooms_b' : 'rooms')) fs.addDoc(fs.collection(db, col), { ...row, uid: user.uid, email: (user.email || '').toLowerCase() }).catch(err => console.error('[log]', err)); }); } else logQueue = [];
   },
 
   _remote(s, snap, force) {
@@ -275,6 +348,7 @@ export const Store = {
     const { fs, db } = fb;
     try {
       for (const s of SECTIONS) {
+       if (!this.canRead(s)) { if (cache[s]) cache[s].dirty = false; continue; }   // never write what this person may not see
        for (let attempt = 0; attempt < 3; attempt++) {
         const e = cache[s]; if (!e?.dirty) break;
         const ref = fs.doc(db, 'planner', s);
@@ -342,14 +416,29 @@ export const Store = {
 
   // ---- activity log: who did what, in plain words (admins only) ----
   logs(sections) { const L = cache._log || []; return sections ? L.filter(x => sections.includes(x.section)) : L.slice(); },
-  log(section, lines) {
+  // group: 'groom' / 'bride' / 'both' for schedule lines (which side's function changed)
+  log(section, lines, group) {
     if (!lines || !lines.length || !this.canEdit()) return;
+    const col = /_b$/.test(section) || group === 'bride' ? 'log_b' : SIDED.includes(section) || group === 'groom' ? 'log_g' : 'log';
     const u = this.user(), at = new Date().toISOString(), by = u ? (u.displayName || u.email) : 'You';
     const rows = lines.map((text, i) => ({ at, by, email: (u?.email || '').toLowerCase(), uid: u?.uid || 'local', section, text, n: i }));
-    cache._log = [...rows.slice().reverse().map(r => ({ ...r, id: 'tmp-' + id() })), ...(cache._log || [])].slice(0, 400);
+    cache._log = [...rows.slice().reverse().map(r => ({ ...r, col, id: 'tmp-' + id() })), ...(cache._log || [])].slice(0, 600);
     writeCache(); emit('log');
-    if (!this.canSync() && this.mode !== 'local') { logQueue.push(...rows); return; }
-    if (this.canSync()) { const { fs, db } = fb; rows.forEach(r => { try { fs.addDoc(fs.collection(db, 'log'), r).catch(err => console.error('[log]', err)); } catch (err) { console.error('[log]', err); } }); }
+    if (!this.canSync() && this.mode !== 'local') { logQueue.push(...rows.map(r => ({ ...r, col }))); return; }
+    if (col !== 'log' && !this.canRead(col === 'log_b' ? 'rooms_b' : 'rooms')) return;   // e.g. a groom-side admin touching a bride's-side function
+    if (this.canSync()) { const { fs, db } = fb; rows.forEach(r => { try { fs.addDoc(fs.collection(db, col), r).catch(err => console.error('[log]', err)); } catch (err) { console.error('[log]', err); } }); }
+  },
+  // one time (super admin): move room/checklist entries written before the split out of the shared log
+  async _moveOldLogs() {
+    try {
+      const { fs, db } = fb;
+      const snap = await fs.getDocs(fs.query(fs.collection(db, 'log'), fs.where('section', 'in', ['rooms', 'rooms_b', 'checklists', 'checklists_b']), fs.limit(400)));
+      for (const d of snap.docs) {
+        const x = d.data(), col = /_b$/.test(x.section) ? 'log_b' : 'log_g';
+        await fs.addDoc(fs.collection(db, col), { ...x, uid: user.uid });
+        await fs.deleteDoc(d.ref);
+      }
+    } catch (err) { console.error('[log move]', err); }
   },
 
   // ---- message board ----

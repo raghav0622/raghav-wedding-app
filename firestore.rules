@@ -1,12 +1,19 @@
 rules_version = '2';
 // Paste into Firebase console → Firestore Database → Rules → Publish.
-// - Anyone (signed in or not) can VIEW the schedule.
-// - Phone numbers & notes live in separate "<section>__p" documents: admins only.
-// - Messages: everyone can read (shown on Home); only admins can post, pin or delete.
-// - Rooms and Checklists (each side has its own: rooms / rooms_b, checklists / checklists_b) and Contacts: admins only.
-// - Only admins can change anything.
-// - Admins = the owners below (permanent) + emails added on the app's Admins page
-//   (stored at config/admins). Owners must match OWNERS in assets/store.js.
+//
+// Who can see what
+// - Everyone (signed in or not): the public programme (schedule) and messages. Nothing else.
+//   Family-only functions, nek/shagun, duties and notes are NOT in the public programme.
+// - Admins: everything joint — contacts, joint functions' private details, the admins list, the shared activity log.
+// - Groom's side admins only: Aggarwal Sadan rooms (rooms), groom checklists, groom functions' private details,
+//   groom activity log (log_g).
+// - Bride's side admins only: bride rooms (rooms_b), bride checklists, bride functions' private details,
+//   bride activity log (log_b).
+// - Super admin: both sides.
+// - Only admins can change anything, and only on the side(s) they can see.
+//
+// Keep in step with OWNERS / SUPER_ADMIN / BRIDE_ADMINS in assets/store.js.
+// Admins added on the app's Admins page (config/admins) are groom's side.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -24,27 +31,54 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/config/admins)
         && email() in get(/databases/$(database)/documents/config/admins).data.emails);
     }
-    function privateSection(section) {
-      return section in ['rooms', 'rooms_b', 'checklists', 'checklists_b', 'contacts', 'tasks', 'guests', 'budget', 'shagun', 'shopping'] || section.matches('.*__p');
+    function superAdmin() { return signedIn() && email() == 'iamraghavgoyal@gmail.com'; }
+    function brideAdmin() { return signedIn() && email() in ['mehakmitruka@gmail.com']; }
+    function groomSide() { return admin() && !brideAdmin(); }        // includes the super admin
+    function brideSide() { return brideAdmin() || superAdmin(); }
+
+    function brideOnly(s) { return s in ['rooms_b', 'rooms_b__p', 'checklists_b', 'checklists_b__p', 'schedule__pb']; }
+    function groomOnly(s) { return s in ['rooms', 'rooms__p', 'checklists', 'checklists__p', 'schedule__pg']; }
+    // the only documents anyone may read without being an admin
+    function isPublic(s) { return s == 'schedule'; }
+    function canRead(s) {
+      return brideOnly(s) ? brideSide()
+           : groomOnly(s) ? groomSide()
+           : isPublic(s) || admin();
     }
 
     match /config/admins {
-      allow read: if signedIn();
+      allow read: if admin();
       allow write: if admin() && request.resource.data.emails is list;
     }
     match /planner/{section} {
-      allow read: if !privateSection(section) || admin();
-      allow write: if admin();
+      allow read: if canRead(section);
+      allow write: if admin() && canRead(section);
     }
-    // activity log: admins can read and add entries; nobody can edit or delete them
-    match /log/{id} {
-      allow read: if admin();
-      allow create: if admin()
-        && request.resource.data.uid == request.auth.uid
+
+    function validLog() {
+      return request.resource.data.uid == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 600;
+    }
+    // activity log: joint changes. Nobody can edit entries; only the super admin can remove
+    // (used once, to move old room/checklist entries into the side logs below)
+    match /log/{id} {
+      allow read: if admin();
+      allow create: if admin() && validLog();
+      allow update: if false;
+      allow delete: if superAdmin();
+    }
+    match /log_g/{id} {
+      allow read: if groomSide();
+      allow create: if groomSide() && validLog();
       allow update, delete: if false;
     }
+    match /log_b/{id} {
+      allow read: if brideSide();
+      allow create: if brideSide() && validLog();
+      allow update, delete: if false;
+    }
+
     match /messages/{id} {
       allow read: if true;
       allow create: if admin()
@@ -55,5 +89,6 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned']);
       allow delete: if admin();
     }
+    // everything else: closed
   }
 }
