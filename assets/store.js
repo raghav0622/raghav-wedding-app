@@ -21,7 +21,10 @@ const BASE = ['rooms', 'rooms_b', 'schedule', 'contacts', 'contacts_b', 'checkli
 // schedule private fields (nek, duties, notes) and family-only functions are split by the function's side:
 // schedule__p = joint functions (all admins), schedule__pg = groom's side, schedule__pb = bride's side
 const SCHED_P = ['schedule__p', 'schedule__pg', 'schedule__pb'];
-const SECTIONS = [...BASE, ...Object.keys(PRIVATE).filter(s => s !== 'schedule').map(s => s + '__p'), ...SCHED_P];
+// the programme itself is also split by side: schedule = joint functions, schedule_g = groom's side, schedule_b = bride's side.
+// Guests read all three (their side is their own choice); a side's admins never receive the other side's functions.
+const SCHED_PUB = ['schedule', 'schedule_g', 'schedule_b'];
+const SECTIONS = [...BASE, 'schedule_g', 'schedule_b', ...Object.keys(PRIVATE).filter(s => s !== 'schedule').map(s => s + '__p'), ...SCHED_P];
 const isPriv = s => /__p[gb]?$/.test(s);
 export const DATA_SECTIONS = BASE;
 // Admins (signed in with Google) can change everything and see all private data.
@@ -40,7 +43,7 @@ export const GROOM_ONLY = s => /^(rooms|checklists|contacts)(__p)?$/.test(s) || 
 // sections only admins can read (must match privateSection() in firestore.rules)
 const ADMIN_ONLY = ['rooms', 'rooms_b', 'contacts', 'contacts_b', 'checklists', 'checklists_b', 'rooms__p', 'rooms_b__p', ...SCHED_P];
 // where the records live inside each section with private fields
-const recs = (s, d) => s.startsWith('rooms') ? Object.entries(d.rooms || {}) : ((s === 'schedule' ? d.events : s.startsWith('checklists') ? d.lists : d.items) || []).map(x => [x.id, x]);
+const recs = (s, d) => s.startsWith('rooms') ? Object.entries(d.rooms || {}) : ((SCHED_PUB.includes(s) ? d.events : s.startsWith('checklists') ? d.lists : d.items) || []).map(x => [x.id, x]);
 const SAVE_DELAY = 700;         // ms after the last change
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const DEFAULTS = {
@@ -55,7 +58,7 @@ const DEFAULTS = {
 const fresh = s => (DEFAULTS[s] || (() => ({})))();
 
 // ---- merging: when someone else saved first, combine instead of throwing changes away ----
-const LISTKEY = { rooms: 'rooms', rooms_b: 'rooms', schedule: 'events', checklists: 'lists', checklists_b: 'lists' };
+const LISTKEY = { rooms: 'rooms', rooms_b: 'rooms', schedule: 'events', schedule_g: 'events', schedule_b: 'events', checklists: 'lists', checklists_b: 'lists' };
 const listOf = (s, d) => isPriv(s) ? d : (d || {})[LISTKEY[s] || 'items'];
 const idsOf = (s, d) => { const l = listOf(s, d); return !l ? [] : Array.isArray(l) ? l.map(x => x && x.id).filter(Boolean) : Object.keys(l); };
 function merge(s, remote, local, deleted) {
@@ -144,8 +147,11 @@ export const Store = {
   get(s, raw) {
     if (!raw) s = this.sec(s);
     const d = structuredClone(entry(s).data);
-    if (s === 'schedule' && this.canEdit()) {     // admins: add private fields + family-only functions they may see
+    if (s === 'schedule') {                        // add the side programmes this person may see
       d.events ||= [];
+      for (const ps of SCHED_PUB.slice(1)) if (this.canRead(ps)) for (const ev of (entry(ps).data || {}).events || []) if (!d.events.some(e => e.id === ev.id)) d.events.push(structuredClone(ev));
+    }
+    if (s === 'schedule' && this.canEdit()) {     // admins: add private fields + family-only functions they may see
       for (const ps of SCHED_P) {
         if (!this.canRead(ps)) continue;
         for (const [k, x] of Object.entries(entry(ps).data || {})) {
@@ -161,6 +167,11 @@ export const Store = {
   },
   // may this person read this document? (mirrors firestore.rules)
   canRead(s) {
+    if (s === 'schedule_g' || s === 'schedule_b') {   // side programmes: everyone except the other side's admins
+      if (!this.canEdit() || this.mode === 'local') return true;
+      const side = adminSide(this.user()?.email);
+      return !side || side === (s === 'schedule_g' ? 'groom' : 'bride');
+    }
     if (!ADMIN_ONLY.includes(s)) return true;
     if (!this.canEdit()) return false;
     if (this.mode === 'local') return true;
@@ -171,6 +182,7 @@ export const Store = {
     return true;
   },
   // which private document a function's hidden details go to
+  _schedPubDoc(e) { const t = e.side === 'groom' ? 'schedule_g' : e.side === 'bride' ? 'schedule_b' : 'schedule'; return this.canRead(t) ? t : 'schedule'; },
   _schedDoc(e) {
     const ps = e.side === 'groom' ? 'schedule__pg' : e.side === 'bride' ? 'schedule__pb' : 'schedule__p';
     return this.canRead(ps) ? ps : 'schedule__p';
@@ -198,7 +210,7 @@ export const Store = {
     }
     if (changedR) { R.fixes = fixes; this.set('rooms', R, { raw: true }); }
   },
-  hasPrivate(s, d) { if (s === 'schedule' && (d.events || []).some(e => e.private)) return true; return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
+  hasPrivate(s, d) { if (s === 'schedule' && (d.events || []).some(e => e.private || (this.canRead('schedule_g') && this.canRead('schedule_b') && (e.side === 'groom' || e.side === 'bride')))) return true; return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
   set(s, data, opts = {}) {
     if (!this.canEdit()) return;
     if (!opts.raw) s = this.sec(s);
@@ -215,6 +227,11 @@ export const Store = {
         return true;
       });
       for (const p of SCHED_P) if (this.canRead(p)) { const pe = entry(p); noteDeleted(p, pe, parts[p]); pe.data = parts[p]; pe.dirty = true; }
+      // public part by side; a side document this person can't reach keeps its functions in the joint one until the super admin moves them
+      const pubs = { schedule_g: { events: [] }, schedule_b: { events: [] } }, joint = [];
+      for (const e of pub.events) { const t = e.side === 'groom' ? 'schedule_g' : e.side === 'bride' ? 'schedule_b' : ''; (t && this.canRead(t) ? pubs[t].events : joint).push(e); }
+      for (const p of ['schedule_g', 'schedule_b']) if (this.canRead(p)) { const pe = entry(p); noteDeleted(p, pe, pubs[p]); pe.data = pubs[p]; pe.dirty = true; }
+      pub.events = joint;
       data = pub;
     } else if (PRIVATE[s]) {                       // split private fields out
       const pub = structuredClone(data), priv = {};

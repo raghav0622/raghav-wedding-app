@@ -2,7 +2,8 @@ rules_version = '2';
 // Paste into Firebase console → Firestore Database → Rules → Publish.
 //
 // Who can see what
-// - Everyone (signed in or not): the public programme (schedule) and messages. Nothing else.
+// - Everyone (signed in or not): the public programme (schedule = joint, schedule_g / schedule_b = each side's) and messages.
+//   A side's admins can't read the other side's programme (schedule_g / schedule_b).
 //   Family-only functions, nek/shagun, duties and notes are NOT in the public programme.
 // - Admins: everything joint — joint functions' private details, the admins list, the shared activity log.
 // - Groom's side admins only: Aggarwal Sadan rooms (rooms), groom checklists, groom contacts, groom functions' private details,
@@ -50,9 +51,20 @@ service cloud.firestore {
       allow read: if admin();
       allow write: if admin() && request.resource.data.emails is list;
     }
+    // the programme, split by side. Guests read all of it (they choose their side themselves);
+    // a side's admins never receive the other side's functions.
+    function groomOnlyAdmin() { return groomSide() && !superAdmin(); }
+    match /planner/schedule_g {
+      allow read: if !brideAdmin();
+      allow write: if groomSide();
+    }
+    match /planner/schedule_b {
+      allow read: if !groomOnlyAdmin();
+      allow write: if brideSide();
+    }
     match /planner/{section} {
-      allow read: if canRead(section);
-      allow write: if admin() && canRead(section);
+      allow read: if section != 'schedule_g' && section != 'schedule_b' && canRead(section);
+      allow write: if section != 'schedule_g' && section != 'schedule_b' && admin() && canRead(section);
     }
 
     function validLog() {

@@ -424,3 +424,5 @@ a.um-item{color:inherit;text-decoration:none}
 .um-seg{display:flex;gap:4px;padding:4px;margin:0 6px 6px;border-radius:12px;background:var(--bs-tertiary-bg)}
 .um-seg button{all:unset;cursor:pointer;flex:1;text-align:center;padding:8px 4px;border-radius:9px;font-weight:700;font-size:13px;transition:background .2s,color .2s}
 .um-seg button.on{background:var(--plum);color:#fff}
+.brief-txt{font-size:14.5px;line-height:1.5;white-space:pre-wrap;background:var(--bs-tertiary-bg)}
+.brief .chips .chip .bi-lock-fill{font-size:11px;opacity:.7;margin-right:2px}

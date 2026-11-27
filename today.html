@@ -34,12 +34,25 @@
   <div class="chips" id="days"></div>
   <div id="now"></div>
   <div class="row g-3 anim" id="grid"></div>
-  <div class="card p-3 mt-3 edit-only">
-    <h2 class="h4">Morning summary</h2>
-    <div class="row g-2 mb-2"><div class="col-sm-6"><label class="form-label" for="who">For</label><select id="who" class="form-select"></select></div></div>
-    <textarea id="txt" class="form-control" rows="9" aria-label="Summary text"></textarea>
-    <div class="d-flex flex-wrap gap-2 mt-2"><a class="btn btn-wa" id="wa" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i>Send on WhatsApp</a><button class="btn btn-outline-secondary" id="copy" type="button"><i class="bi bi-clipboard"></i>Copy</button></div>
-  </div>
+  <section class="card p-3 mt-3 brief" aria-labelledby="briefH">
+    <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+      <h2 class="h4 m-0" id="briefH"><i class="bi bi-send-check me-1" style="color:var(--rani)"></i>Day brief</h2>
+      <span class="small text-mute" id="briefFor"></span>
+    </div>
+    <p class="small text-mute mt-1 mb-2">A ready-to-forward update for the family group — for the day picked above.</p>
+    <div class="mb-2"><span class="small fw-bold d-block mb-1">Include</span><div class="chips" id="inc" role="group" aria-label="What to include"></div></div>
+    <div class="d-flex flex-wrap gap-3 align-items-center mb-2">
+      <div><span class="small fw-bold me-2">Style</span><div class="seg d-inline-flex" id="fmt"></div></div>
+      <span class="small" id="privNote" aria-live="polite"></span>
+    </div>
+    <textarea id="txt" class="form-control brief-txt" rows="14" aria-label="Day brief text"></textarea>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      <a class="btn btn-wa" id="wa" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i>Send on WhatsApp</a>
+      <button class="btn btn-outline-primary" id="shareB" type="button" hidden><i class="bi bi-share"></i>Share…</button>
+      <button class="btn btn-outline-secondary" id="copy" type="button"><i class="bi bi-clipboard"></i>Copy</button>
+      <button class="btn btn-link text-mute ms-auto" id="resetB" type="button" hidden><i class="bi bi-arrow-counterclockwise"></i>Undo my edits</button>
+    </div>
+  </section>
 </main>
 <style>
 .now{border-radius:20px;padding:18px;background:linear-gradient(135deg,var(--tint-mari),var(--tint-rani));margin:6px 0 16px;box-shadow:var(--shadow)}
@@ -53,7 +66,7 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import '/assets/shell.js';
-import { $, esc, today, dd, t12, dLong, nameOf, addDays, waLink, sideOk, sideBadge } from '/assets/ui.js';
+import { $, esc, today, dd, t12, dLong, addDays, waLink, sideOk, sideBadge, getSide, seg, locHref } from '/assets/ui.js';
 import { venueOfKey, roomOfKey, roomLabel } from '/assets/venues.js';
 const DAYS=['2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
 const T0=today();
@@ -88,29 +101,116 @@ function render(){
  const CL=(Store.get('checklists').lists||[]).filter(l=>(l.items||[]).some(i=>!i.done)&&(!l.fn||ev.some(e=>e.title===l.fn)));
  if(admin)boxes.push(box('ui-checks','Checklists','/checklists',CL.map(l=>{const it=l.items||[];return li(`${it.filter(i=>i.done).length}/${it.length}`,esc(l.name),l.fn?esc(l.fn):'')}),'All checklists done.'));
  $('#grid').innerHTML=boxes.join('');
- if(admin&&document.activeElement!==$('#txt'))summary();
+ if(document.activeElement!==$('#txt'))summary();
+}
+// ================= Day brief: a general update anyone can forward =================
+// Built only from what this person can see, for their side (a side's brief never mentions the other side's functions).
+// Private parts (duties, nek, rooms, checklists) are admin-only and off unless switched on.
+const WED='2026-12-12';
+const INC=[['maps','Map links',0],['tomorrow','Tomorrow',0],['count','Countdown',0],['duties','Duties',1],['nek','Nek & shagun',1],['rooms','Arrivals & departures',1],['lists','Pending checklists',1]];
+let inc;try{inc=JSON.parse(localStorage.getItem('mr-brief')||'null')}catch(e){}
+inc||={maps:1,tomorrow:1,count:1,duties:0,nek:0,rooms:0,lists:0};
+let fmt=(()=>{try{return localStorage.getItem('mr-brief-fmt')||'wa'}catch(e){return 'wa'}})();
+let edited=false,auto='';
+const saveInc=()=>{try{localStorage.setItem('mr-brief',JSON.stringify(inc));localStorage.setItem('mr-brief-fmt',fmt)}catch(e){}};
+const longDay=d=>dd(d).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const shortDay=d=>dd(d).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+const rupees=n=>'₹'+Math.round(+n||0).toLocaleString('en-IN');
+const span=e=>e.time?(e.end?`${t12(e.time)} – ${t12(e.end)}`:t12(e.time)):'All day';
+function briefText(){
+ const admin=Store.canEdit(),side=getSide(),W=fmt==='wa';
+ const b=t=>W?`*${t}*`:t, it=t=>W?`_${t}_`:t, rule=W?'━━━━━━━━━━━━━━':'—————————————';
+ const S=(Store.get('schedule').events||[]).filter(e=>sideOk(e));
+ const day=d=>S.filter(e=>e.date===d&&e.status!=='cancelled').sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
+ const ev=day(D),off=S.filter(e=>e.date===D&&e.status==='cancelled');
+ const L=[];
+ // heading
+ const idx=DAYS.indexOf(D),sideName=side==='groom'?"Groom's side":side==='bride'?"Bride's side":'';
+ L.push(b('🌼 #RAGHAVkiMEHAK'));
+ L.push(b(longDay(D)));
+ const sub=[idx>=0?`Day ${idx+1} of ${DAYS.length}`:'',sideName?sideName+' programme':''].filter(Boolean).join(' · ');
+ if(sub)L.push(it(sub));
+ if(inc.count){const n=Math.round((dd(WED)-dd(D))/864e5);L.push(n>1?`💍 ${n} days to the wedding`:n===1?'💍 The wedding is tomorrow!':n===0?'💍 Today is the wedding day!':'')}
+ L.push(rule);
+ // functions
+ if(ev.length){
+  L.push(b(ev.length===1?'Today’s function':`Today’s functions (${ev.length})`));
+  const hm=D===T0?nowHM():null;
+  ev.forEach((e,i)=>{
+   const tag=e.status==='done'?' ✅':e.status==='postponed'?' ⏸️ postponed':hm&&e.time&&e.time<=hm&&(!e.end||e.end>hm)?' ▶️ now':'';
+   L.push('');
+   L.push(`${['🪔','🎶','🌸','💃','🎉','🌙','✨'][i%7]} ${b(e.title)}${tag}`);
+   L.push(`🕰️ ${span(e)}`);
+   if(e.venue)L.push(`📍 ${e.venue}`);
+   const h=locHref(e.loc);if(inc.maps&&h)L.push(`🗺️ ${h}`);
+   if(e.notes&&admin&&inc.duties)L.push(`📝 ${e.notes}`);
+  });
+ }else L.push(it('No functions on this day.'));
+ if(off.length){L.push('');L.push(`❌ ${b('Cancelled')}: ${off.map(e=>e.title).join(', ')}`)}
+ // duties, grouped by person
+ if(admin&&inc.duties){
+  const by={};ev.forEach(e=>(e.duties||[]).forEach(x=>{const k=(x.who||'Unassigned').trim();(by[k]||=[]).push(`${x.job} (${e.title})`)}));
+  const ks=Object.keys(by).sort();
+  if(ks.length){L.push('',rule,b('🤝 Who does what'));ks.forEach(k=>L.push(`• ${b(k)} — ${by[k].join('; ')}`))}
+ }
+ // nek & shagun
+ if(admin&&inc.nek){
+  const rows=ev.flatMap(e=>(e.nek||[]).map(x=>({e,x})));
+  if(rows.length){
+   L.push('',rule,b('🎁 Nek & rasam'));
+   ev.filter(e=>(e.nek||[]).length).forEach(e=>{L.push(it(e.title));e.nek.forEach(x=>L.push(`${x.done?'☑️':'⬜'} ${x.item}${x.who?' — '+x.who:''}${+x.amt?' · '+rupees(x.amt):''}${x.remarks?' ('+x.remarks+')':''}`))});
+   const tot=rows.reduce((s,r)=>s+(+r.x.amt||0),0),left=rows.filter(r=>!r.x.done).length;
+   L.push(`${b('Total shagun')}: ${rupees(tot)}${left?` · ${left} still to do`:' · all done'}`);
+  }
+ }
+ // rooms
+ if(admin&&inc.rooms){
+  const RS=Store.get('rooms'),R=RS.rooms||{},rl=k=>{const v=venueOfKey(RS,k),r=roomOfKey(RS,k);return (v&&v.id!=='as'?v.name+' · ':'')+roomLabel(r)};
+  const n=a=>+(a.count||0)||(Array.isArray(a.guests)?a.guests:String(a.guests||'').split(/\n|,/)).filter(x=>String(x).trim()).length||'';
+  const ins=Object.entries(R).filter(([,a])=>a.inD===D),outs=Object.entries(R).filter(([,a])=>a.outD===D);
+  if(ins.length||outs.length){
+   L.push('',rule,b('🏨 Rooms'));
+   if(ins.length){L.push(it(`Arriving (${ins.length})`));ins.forEach(([k,a])=>L.push(`• ${rl(k)} — ${a.party||'Guest'}${n(a)?` (${n(a)})`:''}${a.status==='in'?' ✅':''}`))}
+   if(outs.length){L.push(it(`Leaving (${outs.length})`));outs.forEach(([k,a])=>L.push(`• ${rl(k)} — ${a.party||'Guest'}${a.status==='out'?' ✅':''}`))}
+  }
+ }
+ // checklists
+ if(admin&&inc.lists){
+  const CL=(Store.get('checklists').lists||[]).filter(l=>(l.items||[]).some(i=>!i.done)&&(!l.fn||ev.some(e=>e.title===l.fn)));
+  if(CL.length){L.push('',rule,b('✅ Still to do'));CL.forEach(l=>{const it2=l.items||[],left=it2.filter(i=>!i.done);L.push(`• ${l.name} — ${left.length} of ${it2.length} left: ${left.slice(0,5).map(i=>i.text||i.name).join(', ')}${left.length>5?'…':''}`)})}
+ }
+ // tomorrow
+ if(inc.tomorrow){
+  const t=addDays(D,1),te=day(t);
+  if(te.length){L.push('',rule,`${b('Tomorrow')} · ${shortDay(t)}`);te.forEach(e=>L.push(`• ${span(e)} — ${e.title}${e.venue?' @ '+e.venue:''}`))}
+ }
+ L.push('',it(`Full programme: ${location.origin}/guest`));
+ return L.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 function summary(){
- const sel=$('#who'),ad=Store.admins(),me=Store.email();
- const h=ad.map(e=>`<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('');if(sel.dataset.h!==h){const v=sel.value;sel.innerHTML=h;sel.dataset.h=h;sel.value=v||me||ad[0]}
- const who=sel.value,nm=nameOf(who).toLowerCase();
- const S=Store.get('schedule').events||[];
- const L=[`*Good morning ${nameOf(who)}!* — ${dLong(D)}`,''];
- const ev=S.filter(e=>e.date===D&&e.status!=='cancelled').sort((a,b)=>(a.time||'').localeCompare(b.time||''));
- if(ev.length){L.push('*Functions*');ev.forEach(e=>L.push(`• ${e.time?t12(e.time)+' ':''}${e.title}${e.venue?' — '+e.venue:''}`));L.push('')}
- const duties=ev.flatMap(e=>(Store.canEdit()?e.duties||[]:[]).filter(x=>x.who&&x.who.toLowerCase().includes(nm)).map(x=>`• ${e.title}: ${x.job}`));
- if(duties.length)L.push('*Your duties*',...duties,'');
- if(L.length<=2)L.push('Nothing pending. Enjoy the day!');
- $('#txt').value=L.join('\n').trim();$('#wa').href=waLink('',$('#txt').value)}
+ const admin=Store.canEdit(),side=getSide();
+ $('#briefFor').textContent=side==='groom'?"Groom's side":side==='bride'?"Bride's side":'Both sides';
+ $('#inc').innerHTML=INC.filter(([,,p])=>admin||!p).map(([k,l,p])=>`<button type="button" class="chip${inc[k]?' active':''}" data-inc="${k}" aria-pressed="${!!inc[k]}">${p?'<i class="bi bi-lock-fill"></i>':''}${l}</button>`).join('');
+ seg($('#fmt'),[['wa','WhatsApp'],['plain','Plain text']],fmt);
+ const priv=admin&&INC.some(([k,,p])=>p&&inc[k]);
+ $('#privNote').innerHTML=priv?'<span class="text-danger"><i class="bi bi-lock-fill"></i> Includes private details — send only to family you trust.</span>':'';
+ auto=briefText();
+ if(!edited)$('#txt').value=auto;
+ $('#resetB').hidden=!edited;
+ $('#wa').href=waLink('',$('#txt').value);
+}
+$('#inc').addEventListener('click',e=>{const c=e.target.closest('[data-inc]');if(!c)return;inc[c.dataset.inc]=inc[c.dataset.inc]?0:1;saveInc();edited=false;summary()});
+$('#fmt').addEventListener('click',e=>{const c=e.target.closest('[data-v]');if(!c)return;fmt=c.dataset.v;saveInc();edited=false;summary()});
+$('#resetB').addEventListener('click',()=>{edited=false;summary()});
+if(navigator.share){$('#shareB').hidden=false;$('#shareB').addEventListener('click',()=>navigator.share({text:$('#txt').value}).catch(()=>{}))}
 
-document.addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){D=d.dataset.d;render();return}
+document.addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){D=d.dataset.d;edited=false;render();return}
  const q=e.target.closest('[data-q]');if(!q||!Store.canEdit())return;const id=q.dataset.id,k=q.dataset.q;
  if(k==='ev'){const X=Store.get('schedule');const v=(X.events||[]).find(x=>x.id===id);if(v){v.status=v.status==='done'?'planned':'done';Store.set('schedule',X);render()}return}
  const R=Store.get('rooms');const a=(R.rooms||{})[id];if(!a)return;
  if(k==='room')a.status=(a.status==='in'||a.status==='out')?'reserved':'in';else a.status=a.status==='out'?'in':'out';
  a[a.status==='out'?'outAt':'inAt']=new Date().toISOString();Store.set('rooms',R);render()});
-$('#who').addEventListener('change',summary);
-$('#txt').addEventListener('input',()=>$('#wa').href=waLink('',$('#txt').value));
+$('#txt').addEventListener('input',()=>{edited=$('#txt').value!==auto;$('#resetB').hidden=!edited;$('#wa').href=waLink('',$('#txt').value)});
 $('#copy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('#txt').value);b.lastChild.textContent='Copied'}catch(x){b.lastChild.textContent='Copy blocked'}setTimeout(()=>b.lastChild.textContent='Copy',1500)});
 Store.on('change',render);Store.on('status',render);addEventListener('sidechange',render);
 render();setInterval(()=>{if(D===T0)render()},60000);

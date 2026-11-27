@@ -53,7 +53,7 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import { undoMark } from '/assets/shell.js';
-import { $, esc, waLink } from '/assets/ui.js';
+import { $, esc, waLink, sideOk } from '/assets/ui.js';
 const STARTERS={
  'Haldi samagri':['Haldi','Besan','Dahi','Chandan','Gulab jal','Thaali & katoris','Old towels','Yellow dupattas','Marigold flowers'],
  'Jaimala bag':['Both jaimalas','Safety pins','Tissues','Water bottle','Phone charger','Perfume','Comb & hair pins'],
@@ -63,7 +63,7 @@ const STARTERS={
 };
 let C=Store.get('checklists'),open=new Set();try{open=new Set(JSON.parse(sessionStorage.getItem('cl-open')||'[]'))}catch(e){}
 const keep=()=>{try{sessionStorage.setItem('cl-open',JSON.stringify([...open]))}catch(e){}};
-const fns=()=>[...new Set((Store.get('schedule').events||[]).map(e=>e.title))];
+const fns=()=>[...new Set((Store.get('schedule').events||[]).filter(e=>sideOk(e)).map(e=>e.title))];
 function render(){
  const L=C.lists||[],edit=Store.canEdit();
  const fo='<option value="">Any function</option>'+fns().map(f=>`<option>${esc(f)}</option>`).join('');if($('#lFn').dataset.h!==fo){$('#lFn').innerHTML=fo;$('#lFn').dataset.h=fo}

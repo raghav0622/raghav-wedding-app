@@ -53,7 +53,7 @@
 <script type="module">
 import { Store, OWNERS, DATA_SECTIONS, adminSide } from '/assets/store.js';
 import { ask, undoMark } from '/assets/shell.js';
-import { $, esc, download, today, nameOf, busy } from '/assets/ui.js';
+import { $, esc, download, today, nameOf, busy, sideOk } from '/assets/ui.js';
 const sidePill=e=>{const s=adminSide(e);return s==='bride'?'<span class="pill side-b">Bride\'s side</span>':s==='groom'?'<span class="pill side-g">Groom\'s side</span>':'<span class="pill y">Super admin · both sides</span>'};
 import { venueOfKey, roomOfKey, roomLabel } from '/assets/venues.js';
 function render(){
@@ -85,7 +85,7 @@ $('#rjs').addEventListener('change',async e=>{const f=e.target.files[0];e.target
  undoMark(...found.map(s=>'!'+s));found.forEach(s=>Store.replace(s,d[s],true));$('#bmsg').textContent='Restored. Messages are not restored.'});
 // ---- starter (seeded) functions ----
 const SEEDED=[['Haldi','2026-12-09'],['Baan','2026-12-10'],['Carnival','2026-12-11'],['Bhaat','2026-12-11'],['Wedding & reception','2026-12-12']];
-const isSeed=e=>SEEDED.some(([t,d])=>e.title===t&&e.date===d);
+const isSeed=e=>sideOk(e)&&SEEDED.some(([t,d])=>e.title===t&&e.date===d);
 function seeds(){const ev=(Store.get('schedule').events||[]).filter(isSeed);$('#seedCard').hidden=!ev.length;
  $('#seedList').innerHTML=ev.map(e=>`<li>${esc(e.title)} — ${new Date(e.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'})}${(e.nek||[]).length?` <span class="text-danger">(has ${e.nek.length} nek)</span>`:''}</li>`).join('')}
 $('#seedDel').addEventListener('click',async()=>{const S=Store.get('schedule'),ev=(S.events||[]).filter(isSeed);if(!ev.length)return;
