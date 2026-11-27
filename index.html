@@ -26,6 +26,7 @@
   <div class="bgphoto on" style="background-image:url('/img/couple-1.jpg')"></div>
   <div class="bgphoto" style="background-image:url('/img/couple-2.jpg')"></div>
   <div class="bgphoto" style="background-image:url('/img/couple-3.jpg')"></div>
+  <div class="frames" aria-hidden="true"><img src="/img/couple-1.jpg" srcset="/img/couple-1.jpg 720w, /img/couple-1-1080.jpg 1080w" sizes="(min-width:992px) 430px, 60vw" alt="" decoding="async" class="on"><img src="/img/couple-2.jpg" srcset="/img/couple-2.jpg 720w, /img/couple-2-1080.jpg 1080w" sizes="(min-width:992px) 430px, 60vw" alt="" decoding="async"><img src="/img/couple-3.jpg" srcset="/img/couple-3.jpg 720w, /img/couple-3-1080.jpg 1080w" sizes="(min-width:992px) 430px, 60vw" alt="" decoding="async"></div>
   <div class="container pb-2">
     <p class="mb-1" style="color:var(--mari-2);font-family:'Rozha One',serif;letter-spacing:.04em">#RAGHAVKIMEHAK</p>
     <h1>Er. Mehak &amp; Er. Raghav</h1>
@@ -60,12 +61,14 @@
 import { Store } from '/assets/store.js';
 import '/assets/shell.js';
 import { esc, today as todayFn, dd, t12, stats } from '/assets/ui.js';
+import { venuesOf, venueOfKey, roomOfKey, roomLabel } from '/assets/venues.js';
 const today=todayFn();
 const $=s=>document.querySelector(s);
 
 // hero photos cross-fade
-const ph=[...document.querySelectorAll('.bgphoto')];let k=0;
-if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{ph[k].classList.remove('on');k=(k+1)%ph.length;ph[k].classList.add('on')},6000);
+const ph=[...document.querySelectorAll('.bgphoto')],fr=[...document.querySelectorAll('.frames img')];let k=0;
+const showP=on=>{ph[k].classList.toggle('on',on);fr[k]?.classList.toggle('on',on)};
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{showP(false);k=(k+1)%ph.length;showP(true)},6000);
 
 const target=new Date('2026-12-12T00:00:00+05:30');
 function tick(){const s=Math.max(0,(target-new Date())/1000);
@@ -84,7 +87,7 @@ function glance(){
  const ci=C.flatMap(l=>l.items||[]);
  const tiles=[['/checklists','ui-checks','Checklists',ci.filter(i=>i.done).length+' / '+ci.length,'ticked'],
   ['/schedule','clock-history','Functions',(Store.get('schedule').events||[]).length,'in the programme']];
- if(Store.canEdit()){const T=Store.get('tasks').items||[];tiles.unshift(['/rooms','building','Rooms',R.length+' / 21','allotted']);tiles.push(['/tasks','list-check','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`])}
+ if(Store.canEdit()){const T=Store.get('tasks').items||[];const RS=Store.get('rooms'),tot=venuesOf(RS).reduce((s,v)=>s+v.rooms.length,0);tiles.unshift(['/rooms','building','Rooms',R.length+' / '+tot,'allotted']);tiles.push(['/tasks','list-check','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`])}
  $('#glance').innerHTML=tiles.map(([h,i,t,b,s])=>`<div class="col"><a class="card p-3 h-100 text-decoration-none text-reset lift" href="${h}"><i class="bi bi-${i} fs-4" style="color:var(--bs-primary)"></i><div class="fw-bold mt-1">${t}</div><div style="font:400 28px/1.1 'Rozha One',serif">${esc(b)}</div><div class="small text-mute">${esc(s)}</div></a></div>`).join('');
  const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];
  const when=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
@@ -93,7 +96,7 @@ function glance(){
   (top3.length?top3.map(x=>`<div class="mt-2 pt-2 border-top"><div class="d-flex justify-content-between gap-2 small"><b>${x.pinned?'<i class="bi bi-pin-angle-fill" style="color:var(--mari)"></i> ':''}${esc(x.by)}</b><span class="text-mute text-nowrap">${when(x.at)}</span></div><p class="mb-0 mt-1" style="white-space:pre-line;overflow-wrap:anywhere">${esc(x.text.length>220?x.text.slice(0,220)+'…':x.text)}</p></div>`).join(''):'<p class="text-mute mt-2 mb-0">No messages yet.</p>')}
 
 function find(q){q=q.toLowerCase();const out=[];const has=(...v)=>v.join(' ').toLowerCase().includes(q);const add=(page,label,title,sub)=>out.push({page,label,title,sub});
- if(Store.canEdit())Object.entries(Store.get('rooms').rooms||{}).forEach(([k,a])=>{if(has(k,a.party,a.phone,(a.guests||[]).join(' ')))add('/rooms','Room',(k==='HALL'?'Hall':'Room '+k)+' · '+(a.party||''),a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'')});
+ if(Store.canEdit())Object.entries(Store.get('rooms').rooms||{}).forEach(([k,a])=>{if(has(k,a.party,a.phone,(a.guests||[]).join(' ')))add('/rooms','Room',(()=>{const RS=Store.get('rooms'),v=venueOfKey(RS,k);return roomLabel(roomOfKey(RS,k))+(v?' · '+v.name:'')})()+' · '+(a.party||''),a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'')});
  (Store.get('schedule').events||[]).forEach(e=>{if(has(e.title,e.venue,(e.duties||[]).map(d=>d.job+' '+d.who).join(' ')))add('/schedule','Function',e.title,`${+e.date.slice(8)} Dec · ${e.venue||''}`)});
  (Store.get('checklists').lists||[]).forEach(l=>{if(has(l.name,(l.items||[]).map(i=>i.text).join(' ')))add('/checklists','Checklist',l.name,`${(l.items||[]).length} items`)});
  if(Store.canEdit()){

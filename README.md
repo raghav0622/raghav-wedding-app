@@ -7,8 +7,8 @@ Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 Built with Bootstrap 5.3 + Bootstrap Icons + NProgress (CDN), no build step.
 - `/` Home: photo hero, countdown, search everything, at a glance
 - `/today` Today board: now/next, functions, check-ins, tasks, checklists, morning WhatsApp summary
-- `/schedule` Timeline: add/edit, duties, mark done / postpone / cancel / duplicate, maps
-- `/rooms` (admins only) Aggarwal Sadan (10–13 Dec): floor plan, desk check-in/out, WhatsApp room details, print
+- `/schedule` Timeline: add/edit, duties, nek/rasam list (who performs, shagun ₹, remarks — admins only), mark done / postpone / cancel / duplicate, maps
+- `/rooms` (admins only) Rooms across venues: Aggarwal Sadan floor plan (10–13 Dec, fixed) + add other venues with their own room lists: floor plan, desk check-in/out, WhatsApp room details, print
 - `/checklists` General checklists with starters
 - `/contacts` · `/messages` · `/tasks` (admins only)
 - `/print` Programme card, duty lists, room list

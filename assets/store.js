@@ -10,7 +10,8 @@ const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const KEY = 'raghavkimehak:v3';
 // Private fields (phone numbers, notes) of public pages are stored in a separate
 // admin-only document "<section>__p", so non-admins never receive them.
-const PRIVATE = { rooms: ['phone', 'notes'] };
+// schedule.nek = who performs each nek/rasam + shagun amounts → admins only
+const PRIVATE = { rooms: ['phone', 'notes'], schedule: ['nek'] };
 const BASE = ['rooms', 'tasks', 'schedule', 'contacts', 'checklists'];
 const SECTIONS = [...BASE, ...Object.keys(PRIVATE).map(s => s + '__p')];
 export const DATA_SECTIONS = BASE;
@@ -22,7 +23,7 @@ export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamr
 // sections only admins can read (must match privateSection() in firestore.rules)
 const ADMIN_ONLY = ['rooms', 'tasks', 'contacts', ...Object.keys(PRIVATE).map(s => s + '__p')];
 // where the records live inside each section with private fields
-const recs = (s, d) => s === 'rooms' ? Object.entries(d.rooms || {}) : (d.items || []).map(x => [x.id, x]);
+const recs = (s, d) => s === 'rooms' ? Object.entries(d.rooms || {}) : ((s === 'schedule' ? d.events : s === 'checklists' ? d.lists : d.items) || []).map(x => [x.id, x]);
 const SAVE_DELAY = 700;         // ms after the last change
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const DEFAULTS = {
@@ -73,6 +74,9 @@ const entry = s => (cache[s] ||= { data: fresh(s), rev: 0, dirty: false });
 let fb = null;             // { db, auth, fs, au }
 let user = null;
 let ready = false;
+let loaded = false;          // first data from Firebase has arrived
+let waiting = new Set();
+function got(k) { if (!waiting.delete(k) || waiting.size || loaded) return; loaded = true; emit('loaded'); emit('status'); }
 let unsub = [];
 let timer = null;
 let saving = false;
@@ -109,13 +113,13 @@ export const Store = {
     }
     return d;
   },
-  hasPrivate(s, d) { return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => r[f])); },
+  hasPrivate(s, d) { return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
   set(s, data) {
     if (!this.canEdit()) return;
     if (PRIVATE[s]) {                              // split private fields out
       const pub = structuredClone(data), priv = {};
       for (const [k, r] of recs(s, pub)) {
-        const x = {}; PRIVATE[s].forEach(f => { if (r[f]) x[f] = r[f]; delete r[f]; });
+        const x = {}; PRIVATE[s].forEach(f => { if (Array.isArray(r[f]) ? r[f].length : r[f]) x[f] = r[f]; delete r[f]; });
         if (Object.keys(x).length) priv[k] = x;
       }
       const pe = entry(s + '__p'); noteDeleted(s + '__p', pe, priv); pe.data = priv; pe.dirty = true;
@@ -132,6 +136,7 @@ export const Store = {
   pending() { return SECTIONS.some(s => cache[s]?.dirty); },
   user() { return user; },
   ready() { return ready; },
+  loaded() { return loaded || this.mode === 'local' || this.mode === 'offline'; },
   canSync() { return this.mode === 'cloud' && !!user; },
   canEdit() { return this.mode === 'local' || (!!user && this.admins().includes((user.email || '').toLowerCase())); },
   admins() { return [...new Set([...OWNERS, ...(cache._admins || [])])]; },
@@ -174,15 +179,18 @@ export const Store = {
     });
     ready = true; emit('status');
     // live sections
+    loaded = false; waiting = new Set();
     for (const s of SECTIONS) {
       if (ADMIN_ONLY.includes(s) && !this.canEdit()) { cache[s] = { data: fresh(s), rev: 0, dirty: false }; continue; }
-      unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => this._remote(s, snap), fail));
+      waiting.add(s);
+      unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => { this._remote(s, snap); got(s); }, err => { fail(err); got(s); }));
     }
+    waiting.add('_messages');
     // live messages: everyone can read, only admins post (see firestore.rules)
     const q = fs.query(fs.collection(db, 'messages'), fs.orderBy('at', 'desc'), fs.limit(200));
     unsub.push(fs.onSnapshot(q, snap => {
-      cache._messages = snap.docs.map(d => ({ id: d.id, ...d.data() })); writeCache(); emit('change');
-    }, fail));
+      cache._messages = snap.docs.map(d => ({ id: d.id, ...d.data() })); writeCache(); emit('change'); got('_messages');
+    }, err => { fail(err); got('_messages'); }));
     if (this.pending() && this.canEdit()) this.flush();   // changes made offline / before closing
   },
 

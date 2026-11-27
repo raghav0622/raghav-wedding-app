@@ -1,8 +1,8 @@
 // Offline support: pages and app files are served from the network when online,
 // and from this cache when the signal is weak. Data itself is cached by the app.
-const CACHE = 'mr-wedding-v7';
+const CACHE = 'mr-wedding-v8';
 const SHELL = ['/', '/today', '/schedule', '/rooms', '/checklists', '/contacts', '/messages', '/tasks', '/print', '/admins', '/guest', '/debug',
-  '/assets/app.css', '/assets/store.js', '/assets/shell.js', '/assets/ui.js', '/assets/firebase-config.js', '/manifest.webmanifest',
+  '/assets/app.css', '/assets/store.js', '/assets/shell.js', '/assets/ui.js', '/assets/venues.js', '/assets/firebase-config.js', '/manifest.webmanifest',
   '/img/couple-1.jpg', '/img/couple-2.jpg', '/img/couple-3.jpg'];
 
 self.addEventListener('install', e => {

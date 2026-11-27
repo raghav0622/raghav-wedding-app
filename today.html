@@ -52,6 +52,7 @@
 import { Store } from '/assets/store.js';
 import '/assets/shell.js';
 import { $, esc, today, dd, t12, dLong, nameOf, addDays, waLink } from '/assets/ui.js';
+import { venueOfKey, roomOfKey, roomLabel } from '/assets/venues.js';
 const DAYS=['2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
 const T0=today();
 let D=DAYS.includes(T0)?T0:(T0<DAYS[0]?DAYS[0]:T0);
@@ -59,7 +60,7 @@ const nowHM=()=>{const n=new Date();return String(n.getHours()).padStart(2,'0')+
 const qb=(kind,id,label,on)=>Store.canEdit()?`<button class="btn ${on?'btn-success':'btn-primary'} qb" type="button" data-q="${kind}" data-id="${esc(id)}">${on?'<i class="bi bi-check2"></i>':''}${label}</button>`:'';
 const li=(t,main,sub,cls='',act='')=>`<div class="list-group-item ${cls}"><span class="tm">${t||''}</span><div><div class="fw-bold">${main}</div>${sub?`<div class="small text-mute">${sub}</div>`:''}</div>${act||'<span></span>'}</div>`;
 const box=(icon,title,href,items,empty)=>`<div class="col-md-6"><div class="card h-100"><div class="card-body pb-1"><div class="d-flex justify-content-between align-items-baseline"><h2 class="h4 m-0"><i class="bi bi-${icon} me-1" style="color:var(--bs-primary)"></i>${title}</h2>${href?`<a href="${href}" class="small fw-semibold">Open <i class="bi bi-arrow-right"></i></a>`:''}</div></div>
- ${items.length?`<div class="list-group list-group-flush rows">${items.join('')}</div>`:`<p class="text-mute px-3 pb-3 mb-0">${empty}</p>`}</div></div>`;
+ ${items.length?`<div class="list-group list-group-flush rows">${items.join('')}</div>`:`<p class="text-mute px-3 pb-3 mb-0 empty text-start">${empty}</p>`}</div></div>`;
 
 function render(){
  const S=Store.get('schedule').events||[],R=Store.get('rooms').rooms||{},admin=Store.canEdit();
@@ -73,12 +74,14 @@ function render(){
  const nxt=ev.find(e=>(e.time||'')>hm&&e.status!=='done')||(!cur?ev.find(e=>e.status!=='done'):null);
  const show=cur||nxt;
  $('#now').innerHTML=show?`<div class="now"><span class="lab"><i class="bi bi-broadcast me-1"></i>${cur?'Happening now':'Next'}</span><b>${esc(show.title)}</b><div class="text-mute">${show.time?t12(show.time)+' · ':''}${esc(show.venue||'')}</div>
-  ${(show.duties||[]).length?`<div class="small mt-2">${show.duties.map(x=>`<span class="pill">${esc(x.job+(x.who?' — '+x.who:''))}</span>`).join('')}</div>`:''}</div>`:'';
+  ${(show.duties||[]).length?`<div class="small mt-2">${show.duties.map(x=>`<span class="pill">${esc(x.job+(x.who?' — '+x.who:''))}</span>`).join('')}</div>`:''}
+  ${admin&&(show.nek||[]).length?`<div class="small mt-2"><b><i class="bi bi-gift"></i> Nek:</b> ${show.nek.map(x=>`<span class="pill ${x.done?'y':'w'}">${x.done?'✓ ':''}${esc(x.item)}${x.who?' — '+esc(x.who):''}${+x.amt?' · ₹'+Math.round(x.amt).toLocaleString('en-IN'):''}</span>`).join('')}</div>`:''}</div>`:'';
  const boxes=[];
  boxes.push(box('clock-history','Functions','/schedule',ev.map(e=>li(e.time?t12(e.time):'All day',esc(e.title),[e.venue,...(e.duties||[]).map(x=>x.job+(x.who?' — '+x.who:''))].filter(Boolean).map(esc).join(' · '),e.status==='done'?'done':'',qb('ev',e.id,e.status==='done'?'Done':'Mark done',e.status==='done'))),'No functions on this day.'));
+ const RS=Store.get('rooms'),rl=k=>{const v=venueOfKey(RS,k),r=roomOfKey(RS,k);return (v&&v.id!=='as'?v.name+' · ':'')+roomLabel(r)};
  const ins=Object.entries(R).filter(([,a])=>a.inD===D),outs=Object.entries(R).filter(([,a])=>a.outD===D);
- if(admin)boxes.push(box('building','Aggarwal Sadan','/rooms',[...ins.map(([k,a])=>li('In',`Room ${esc(k==='HALL'?'Hall':k)} · ${esc(a.party||'')}`,a.status==='in'||a.status==='out'?'checked in':'not checked in yet','',qb('room',k,a.status==='in'||a.status==='out'?'In':'Check in',a.status==='in'||a.status==='out'))),
-  ...outs.map(([k,a])=>li('Out',`Room ${esc(k==='HALL'?'Hall':k)} · ${esc(a.party||'')}`,a.status==='out'?'checked out':'still in','',qb('roomout',k,a.status==='out'?'Out':'Check out',a.status==='out')))],'No check-ins or check-outs.'));
+ if(admin)boxes.push(box('building','Rooms','/rooms',[...ins.map(([k,a])=>li('In',`${esc(rl(k))} · ${esc(a.party||'')}`,a.status==='in'||a.status==='out'?'checked in':'not checked in yet','',qb('room',k,a.status==='in'||a.status==='out'?'In':'Check in',a.status==='in'||a.status==='out'))),
+  ...outs.map(([k,a])=>li('Out',`${esc(rl(k))} · ${esc(a.party||'')}`,a.status==='out'?'checked out':'still in','',qb('roomout',k,a.status==='out'?'Out':'Check out',a.status==='out')))],'No check-ins or check-outs.'));
  if(admin){
   const Tk=(Store.get('tasks').items||[]).filter(t=>!t.done&&t.due&&t.due<=D);
   boxes.push(box('list-check','Tasks due','/tasks',Tk.map(t=>li(t.due<D?'Late':'Due',esc(t.title),[t.to?nameOf(t.to):t.who,t.fn].filter(Boolean).map(esc).join(' · '),'',qb('task',t.id,'Done',false))),'Nothing due.'));

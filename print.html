@@ -45,7 +45,8 @@
 import { Store } from '/assets/store.js';
 import '/assets/shell.js';
 import { $, esc, dLong, t12, chips } from '/assets/ui.js';
-const KINDS=[['programme','Guest programme card'],['duties','Duty list per function'],['rooms','Room desk list']];
+import { venuesOf, keyOf } from '/assets/venues.js';
+const KINDS=[['programme','Guest programme card'],['duties','Duties & nek per function'],['rooms','Room lists']];
 let K=new URLSearchParams(location.search).get('k')||'programme';
 const evs=()=>(Store.get('schedule').events||[]).filter(e=>e.status!=='cancelled').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
 const tbl=(head,rows)=>`<table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c??'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -55,9 +56,10 @@ function render(){
   ${evs().filter(e=>!e.private).map(e=>`<div class="ev"><b>${esc(e.title)}</b><div>${dLong(e.date)}${e.time?' · '+t12(e.time):''}</div><div class="sub" style="margin:0">${esc(e.venue||'')}</div>${e.dress?`<div class="sub" style="margin:0">Dress: ${esc(e.dress)}</div>`:''}</div>`).join('')}
   <p class="sub" style="margin-top:12px">Programme &amp; maps: ${esc(location.host)}/guest</p></div>`;
  else if(K==='duties')h=evs().map(e=>`<div class="pg"><h2>${esc(e.title)}</h2><p class="sub">${dLong(e.date)}${e.time?' · '+t12(e.time):''}${e.end?' to '+t12(e.end):''} · ${esc(e.venue||'')}</p>
-  ${(e.duties||[]).length?tbl(['Job','Person','✓'],e.duties.map(x=>[x.job,x.who,''])):'<p class="sub">No duties listed — add them on the Schedule page.</p>'}${e.notes?`<p>${esc(e.notes)}</p>`:''}</div>`).join('')||'<p>No functions yet.</p>';
- else{const R=Store.get('rooms').rooms||{};const keys=Object.keys(R).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
-  h=`<h2>Aggarwal Sadan — room list</h2><p class="sub">Booked 10–13 Dec 2026</p>`+tbl(['Room','Family','People','Stay','Phone','In','Out'],keys.map(k=>{const a=R[k];return [k==='HALL'?'Hall':k,a.party,(a.guests||[]).length||a.count||'',a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'',a.phone,a.status==='in'||a.status==='out'?'✓':'',a.status==='out'?'✓':'']}))}
+  ${(e.duties||[]).length?tbl(['Job','Person','✓'],e.duties.map(x=>[x.job,x.who,''])):'<p class="sub">No duties listed — add them on the Schedule page.</p>'}${(e.nek||[]).length?`<h3 style="font:400 20px 'Rozha One',serif;margin:14px 0 6px">Nek / rasam</h3>`+tbl(['Nek / rasam','Who','Shagun ₹','Remarks','✓'],e.nek.map(x=>[x.item,x.who,+x.amt?Math.round(x.amt).toLocaleString('en-IN'):'',x.remarks,x.done?'✓':'']))+`<p class="sub">Total shagun: ₹${e.nek.reduce((s,x)=>s+(+x.amt||0),0).toLocaleString('en-IN')}</p>`:''}${e.notes?`<p>${esc(e.notes)}</p>`:''}</div>`).join('')||'<p>No functions yet.</p>';
+ else{const RS=Store.get('rooms'),R=RS.rooms||{};
+  h=venuesOf(RS).map(v=>{const rows=v.rooms.filter(r=>R[keyOf(v,r.id)]).map(r=>{const a=R[keyOf(v,r.id)];return [r.label||r.id,a.party,(a.guests||[]).length||a.count||'',a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'',a.phone,a.status==='in'||a.status==='out'?'✓':'',a.status==='out'?'✓':'']});
+   return `<div class="pg"><h2>${esc(v.name)} — room list</h2><p class="sub">${esc(v.address||'')}${v.from?' · booked '+dLong(v.from)+' → '+dLong(v.to):''}</p>`+(rows.length?tbl(['Room','Family','People','Stay','Phone','In','Out'],rows):'<p class="sub">No rooms allotted.</p>')+'</div>'}).join('')}
  $('#out').innerHTML=h}
 document.addEventListener('click',e=>{const k=e.target.closest('[data-k]');if(k){K=k.dataset.k;history.replaceState(null,'','?k='+K);render()}});
 $('#go').addEventListener('click',()=>window.print());

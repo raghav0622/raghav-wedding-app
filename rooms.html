@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Aggarwal Sadan Rooms · #RAGHAVKIMEHAK</title>
+<title>Rooms · #RAGHAVKIMEHAK</title>
 <script>document.documentElement.dataset.bsTheme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
@@ -21,49 +21,69 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js" defer></script>
 <style>
-.floor h2 small{font:500 15px Mukta,sans-serif;color:var(--bs-secondary-color);margin-inline-start:8px}
-.plan{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);grid-auto-rows:minmax(86px,auto);border-radius:18px;overflow:hidden;background:var(--bs-border-color);gap:2px;border:2px solid var(--bs-border-color);box-shadow:var(--shadow)}
+.venues{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+.venues::-webkit-scrollbar{display:none}
+.vbtn{all:unset;cursor:pointer;flex:none;min-width:180px;border-radius:18px;padding:12px 16px;background:var(--card-bg);border:1px solid var(--bs-border-color);box-shadow:var(--shadow);transition:transform .15s,background .25s,color .25s}
+.vbtn:active{transform:scale(.97)}
+.vbtn b{display:block;font:400 19px/1.15 "Rozha One",serif}
+.vbtn small{color:var(--bs-secondary-color)}
+.vbtn .bar2{height:5px;border-radius:3px;background:var(--bs-border-color);margin-top:8px;overflow:hidden}
+.vbtn .bar2 i{display:block;height:100%;background:var(--mari);transition:width .6s}
+.vbtn.active{background:linear-gradient(135deg,var(--plum),#5a1a43);color:#fff;border-color:transparent}
+.vbtn.active small{color:#e9c9d9}.vbtn.active .bar2{background:#ffffff2a}
+.vbtn.add{display:flex;align-items:center;justify-content:center;gap:8px;min-width:150px;border-style:dashed;font-weight:700;color:var(--bs-primary)}
+.vhead{border-radius:22px;padding:18px 20px;background:linear-gradient(135deg,var(--tint-mari),var(--tint-rani));box-shadow:var(--shadow)}
+.vhead h2{margin:0}
+.floor h3{font:400 22px "Rozha One",serif;margin:0 0 10px}
+.floor h3 small{font:500 14px Mukta,sans-serif;color:var(--bs-secondary-color);margin-inline-start:8px}
+.plan{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);grid-auto-rows:minmax(88px,auto);border-radius:20px;overflow:hidden;background:var(--bs-border-color);gap:2px;border:2px solid var(--bs-border-color);box-shadow:var(--shadow)}
 .lobby{grid-column:2;grid-row:1/span 6;background:repeating-linear-gradient(135deg,var(--card-bg) 0 10px,var(--bs-tertiary-bg) 10px 20px);display:flex;align-items:center;justify-content:center}
-.lobby span,.cell.lob span{font-size:12px;letter-spacing:.08em;color:var(--bs-secondary-color)}
+.lobby span,.cell.lob span{font-size:11px;letter-spacing:.12em;color:var(--bs-secondary-color)}
 .lobby span{writing-mode:vertical-rl}
 .cell.lob{background:repeating-linear-gradient(135deg,var(--card-bg) 0 10px,var(--bs-tertiary-bg) 10px 20px);display:flex;align-items:center;justify-content:center}
-.room{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card-bg);padding:9px 11px;display:flex;flex-direction:column;gap:2px;position:relative;transition:transform .15s,box-shadow .15s,background-color .3s}
+.room{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card-bg);padding:10px 12px;display:flex;flex-direction:column;gap:3px;position:relative;transition:transform .15s,box-shadow .2s,background-color .3s;min-height:88px;width:100%}
+.room::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:transparent;transition:background .3s}
 .room:hover{box-shadow:inset 0 0 0 2px var(--mari)}
 .room:active{transform:scale(.97)}
 .room .no{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
 .room .no b{font:400 21px/1 "Rozha One",serif}
-.room .no i{font-style:normal;font-size:12px;color:var(--bs-secondary-color);white-space:nowrap}
+.room .no i{font-style:normal;font-size:11px;color:var(--bs-secondary-color);white-space:nowrap;background:var(--bs-tertiary-bg);border-radius:6px;padding:1px 6px}
 .room .who{font-weight:700;font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .room .free{font-size:13px;color:var(--bs-secondary-color)}
 .room .meter{height:6px;border-radius:3px;background:var(--bs-border-color);overflow:hidden;margin-top:auto}
 .room .meter div{height:100%;background:var(--plum);transition:width .6s cubic-bezier(.2,.8,.2,1)}
 .room .pp{font-size:12px;color:var(--bs-secondary-color)}
-.room.s-res{background:var(--tint-mari)}.room.s-res .meter div{background:var(--mari)}
+.room.s-res{background:var(--tint-mari)}.room.s-res::before{background:var(--mari)}.room.s-res .meter div{background:var(--mari)}
+.room.s-in{background:var(--tint-leaf)}.room.s-in::before{background:var(--leaf)}.room.s-in .meter div{background:var(--leaf)}
 .room.s-out .who{color:var(--bs-secondary-color);text-decoration:line-through}
-.room.s-in{background:var(--tint-leaf)}.room.s-in .meter div{background:var(--leaf)}
 .room.over .pp{color:var(--rani);font-weight:700}
 .room.hit{box-shadow:inset 0 0 0 3px var(--rani)}
+.grid-rooms .room{border-radius:18px;border:1px solid var(--bs-border-color);box-shadow:var(--shadow);min-height:110px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--bs-secondary-color)}
 .legend span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-inline-end:6px;background:var(--c);border:1px solid var(--bs-border-color)}
-@media(max-width:575.98px){.plan{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);grid-auto-rows:minmax(80px,auto)}.room{padding:8px}.room .no b{font-size:19px}}
-@media print{.floors,.legend,.filters-row{display:none!important}}
+.reg .list-group-item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px}
+.reg .list-group-item.empty{display:block}
+.reg .rb{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font:400 18px/1 "Rozha One",serif;background:var(--tint-mari);text-align:center}
+.reg .rb.in{background:var(--tint-leaf)}.reg .rb.out{background:var(--bs-tertiary-bg)}
+@media(max-width:575.98px){.plan{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);grid-auto-rows:minmax(82px,auto)}.room{padding:8px 9px}.room .no b{font-size:19px}.reg .list-group-item{grid-template-columns:52px minmax(0,1fr)}.reg .rb{width:48px;height:48px;font-size:16px}.reg .desk{grid-column:1/-1}}
+@media print{.venues,.vhead .btn,.plan-wrap,.legend,.filters-row,.desk{display:none!important}}
 </style>
 </head>
 <body data-admin-only>
-<header class="hero noprint"><div class="container"><h1>Aggarwal Sadan</h1><p class="lead">Guest rooms · booked 10–13 Dec 2026 · Padampur bypass road, Sri Ganganagar</p>
+<header class="hero noprint"><div class="container"><h1>Rooms</h1><p class="lead">Guest stays across every venue.</p>
   <div class="row row-cols-2 row-cols-sm-4 g-2 mt-2" id="stats"></div></div></header>
 <main hidden class="container page">
-  <div class="d-flex flex-wrap gap-2 align-items-center mb-3 filters-row noprint">
+  <div class="venues" id="venues"></div>
+  <div class="vhead mb-3" id="vhead"></div>
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-3 filters-row">
     <div class="chips flex-grow-1 mb-0 pb-0" id="nights"></div>
-    <div class="position-relative" style="min-width:220px;flex:1 1 220px;max-width:320px"><i class="bi bi-search position-absolute text-mute" style="left:14px;top:13px"></i><input id="q" class="form-control ps-5" type="search" placeholder="Find guest or room" aria-label="Search"></div>
+    <div class="position-relative" style="flex:1 1 220px;max-width:320px"><i class="bi bi-search position-absolute text-mute" style="left:14px;top:13px"></i><input id="q" class="form-control ps-5" type="search" placeholder="Find guest or room" aria-label="Search"></div>
   </div>
-  <div class="row g-4 floors anim" id="floors"></div>
-  <div class="legend my-3 noprint"><span style="--c:var(--tint-mari)">Reserved</span><span style="--c:var(--tint-leaf)">Checked in</span><span style="--c:var(--card-bg)">Vacant</span></div>
-  <p class="small text-mute noprint"><span class="edit-only">Tap a room to allot it — it saves by itself. </span>Bed notation as on the plan (1+1 = 2 persons, 2+1 = 3, 2+2 = 4, 2+2+2 = 6).</p>
-
-  <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-4 mb-2"><h2 class="m-0">Allotment register</h2>
+  <div class="plan-wrap anim" id="plan"></div>
+  <div class="legend my-3"><span style="--c:var(--tint-mari)">Reserved</span><span style="--c:var(--tint-leaf)">Checked in</span><span style="--c:var(--card-bg)">Vacant</span></div>
+  <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-4 mb-2"><h2 class="m-0">Who's staying</h2>
     <div class="d-flex flex-wrap gap-2 noprint"><button class="btn btn-outline-secondary btn-sm" id="print" type="button"><i class="bi bi-printer"></i>Print</button><button class="btn btn-outline-secondary btn-sm" id="copyAll" type="button"><i class="bi bi-whatsapp"></i>Copy list</button><button class="btn btn-outline-secondary btn-sm" id="copyFree" type="button"><i class="bi bi-door-open"></i>Copy vacant</button></div></div>
-  <div class="card overflow-hidden"><div class="table-responsive" id="reg"></div></div>
+  <div class="list-group reg" id="reg"></div>
 </main>
 
 <div class="modal fade" id="ov" tabindex="-1" aria-labelledby="dt">
@@ -78,116 +98,167 @@
       <div class="col-6"><label class="form-label" for="fCount">People</label><input id="fCount" class="form-control" type="number" min="0" max="60"></div>
       <div class="col-6"><label class="form-label" for="fIn">Check-in</label><select id="fIn" class="form-select"></select></div>
       <div class="col-6"><label class="form-label" for="fOut">Check-out</label><select id="fOut" class="form-select"></select></div>
-      <div class="col-6"><label class="form-label" for="fCap">Capacity</label><input id="fCap" class="form-control" type="number" min="0" max="60"></div>
+      <div class="col-6"><label class="form-label" for="fCap">Capacity</label><input id="fCap" class="form-control" type="number" min="0" max="80"></div>
     </div>
     <div class="mb-3"><span class="form-label d-block">Status</span><div class="seg" id="fStat"></div></div>
     <div class="mb-2"><label class="form-label" for="fNotes">Notes</label><input id="fNotes" class="form-control" placeholder="Extra mattress, arriving late…"></div>
     <div class="text-danger small" id="warn"></div>
    </div>
-   <div class="modal-footer"><div class="d-flex gap-2"><button type="button" class="btn btn-outline-danger edit-only" id="clr"><i class="bi bi-door-open"></i>Vacate</button><a class="btn btn-wa" id="share" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i>Share</a></div>
-    <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="submit" class="btn btn-primary edit-only">Done</button></div></div>
+   <div class="modal-footer"><div class="d-flex gap-2"><button type="button" class="btn btn-outline-danger" id="clr"><i class="bi bi-door-open"></i>Vacate</button><a class="btn btn-wa" id="share" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i>Share</a></div>
+    <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="submit" class="btn btn-primary">Done</button></div></div>
+  </form></div></div>
+
+<div class="modal fade" id="vov" tabindex="-1" aria-labelledby="vt">
+ <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg sheet">
+  <form class="modal-content" id="vfrm" autocomplete="off">
+   <div class="modal-header"><h2 class="modal-title" id="vt">New venue</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+   <div class="modal-body">
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><label class="form-label" for="vName">Venue name</label><input id="vName" class="form-control" required placeholder="e.g. Hotel Kings"></div>
+      <div class="col-md-6"><label class="form-label" for="vAddr">Address</label><input id="vAddr" class="form-control" placeholder="Area, city"></div>
+      <div class="col-6"><label class="form-label" for="vFrom">Booked from (check-in)</label><input id="vFrom" class="form-control" type="date" required></div>
+      <div class="col-6"><label class="form-label" for="vTo">Booked till (check-out)</label><input id="vTo" class="form-control" type="date" required></div>
+    </div>
+    <label class="form-label" for="vRooms">Rooms — one per line: name, beds (2+1) or capacity (4)</label>
+    <textarea id="vRooms" class="form-control" rows="7" placeholder="101, 2+1&#10;102, 2&#10;Suite, 4&#10;Dormitory, 12"></textarea>
+    <div class="small text-mute mt-1" id="vPrev"></div>
+    <div class="text-danger small mt-1" id="vWarn"></div>
+   </div>
+   <div class="modal-footer"><button type="button" class="btn btn-outline-danger" id="vDel"><i class="bi bi-trash"></i>Delete venue</button>
+    <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save venue</button></div></div>
   </form></div></div>
 
 <script type="module">
 import { Store } from '/assets/store.js';
-import { undoMark } from '/assets/shell.js';
-import { $, esc, seg, stats, modal } from '/assets/ui.js';
-const R=(id,beds,label)=>({id,beds,label});
-const FLOORS=[
- {name:'First block',tag:'Rooms 101–110',left:[R('105','1+1'),R('104','1+1'),R('103','2+1'),R('102','2+1'),R('101','','Office'),R('HALL','',"Hall 20'×20'")],
-  right:[R('106','2+1'),R('107','2+1'),R('108','2+2'),R('109','2+1'),R('110','2+2+2'),null]},
- {name:'Second block',tag:'Rooms 201–210',left:[R('205','1+1'),R('204','1+1'),R('203','2+1'),R('202','2+1'),R('201','2+1'),null],
-  right:[R('206','2+1'),R('207','2+1'),R('208','2+2'),R('209','2+1'),R('210','2+2+2'),null]}];
-const ALL=FLOORS.flatMap(f=>[...f.left,...f.right]).filter(Boolean);
-const BY=Object.fromEntries(ALL.map(r=>[r.id,r]));
-const DATES=['2026-12-10','2026-12-11','2026-12-12','2026-12-13'];   // booked 10 → 13 Dec
-const clampD=(d,def)=>!d?def:d<DATES[0]?DATES[0]:d>DATES[DATES.length-1]?DATES[DATES.length-1]:d;
-const dl=d=>+d.split('-')[2]+' Dec';
-const NIGHTS=['all','2026-12-10','2026-12-11','2026-12-12'];
+import { undoMark, ask } from '/assets/shell.js';
+import { $, esc, seg, stats, modal, mapLink, dShort } from '/assets/ui.js';
+import { AS, venuesOf, keyOf, splitKey, roomLabel, bedsSum, capOf, daysOf, keysOf, slug } from '/assets/venues.js';
 const STATS=[['reserved','Reserved'],['in','Checked in'],['out','Checked out']];
 const STLBL={reserved:'Reserved',in:'Checked in',out:'Checked out'};
-let S=Store.get('rooms'), F={night:'all',q:new URLSearchParams(location.search).get('q')||''}, cur=null;
-$('#q').value=F.q;
-const dlg=modal($('#ov'));
-const bedsSum=id=>{const b=BY[id].beds;return b?b.split('+').reduce((a,x)=>a+ +x,0):0};
-const capOf=id=>(S.cap&&S.cap[id]!=null&&S.cap[id]!=='')?+S.cap[id]:bedsSum(id);
-const nameOf=id=>BY[id].label||'Room '+id;
-const on=(a,n)=>F.night==='all'||(a.inD&&a.outD&&a.inD<=n&&n<a.outD);
+const dl=d=>+d.split('-')[2]+' '+new Date(d+'T00:00:00').toLocaleDateString('en-IN',{month:'short'});
+let S=Store.get('rooms'), cur=null;
+const params=new URLSearchParams(location.search);
+let V=params.get('v')||(()=>{try{return sessionStorage.getItem('room-venue')}catch(e){return null}})()||'as';
+const F={night:'all',q:params.get('q')||''};$('#q').value=F.q;
+const dlg=modal($('#ov')),vdlg=modal($('#vov'));
+const venue=()=>venuesOf(S).find(v=>v.id===V)||AS;
 const count=a=>(a.guests||[]).length||(+a.count||0);
-function match(id){const a=S.rooms[id];if(!F.q)return false;const q=F.q.toLowerCase();
- return id.toLowerCase().includes(q)||(BY[id].label||'').toLowerCase().includes(q)||!!(a&&[a.party,a.phone,a.notes,...(a.guests||[])].join(' ').toLowerCase().includes(q))}
+const on=(a,n)=>n==='all'||(a.inD&&a.outD&&a.inD<=n&&n<a.outD);
+function match(key){const a=S.rooms[key];if(!F.q)return false;const q=F.q.toLowerCase(),[,rid]=splitKey(key);
+ return rid.toLowerCase().includes(q)||!!(a&&[a.party,a.phone,a.notes,...(a.guests||[])].join(' ').toLowerCase().includes(q))}
 
-function tile(r){
+function tile(v,r){
  if(!r)return '<div class="cell lob"><span>LOBBY</span></div>';
- const a=S.rooms[r.id],cap=capOf(r.id),act=a&&on(a,F.night),n=a?count(a):0;
- const cls=['room',act?(a.status==='in'?'s-in':a.status==='out'?'s-out':'s-res'):'',act&&cap&&n>cap?'over':'',match(r.id)?'hit':''].join(' ');
+ const key=keyOf(v,r.id),a=S.rooms[key],cap=capOf(S,key,r),act=a&&on(a,F.night),n=a?count(a):0;
+ const cls=['room',act?(a.status==='in'?'s-in':a.status==='out'?'s-out':'s-res'):'',act&&cap&&n>cap?'over':'',match(key)?'hit':''].join(' ');
  const head=`<span class="no"><b>${esc(r.label||r.id)}</b><i>${r.beds?esc(r.beds):cap?cap+' pers.':'set cap.'}</i></span>`;
- const body=act?`<span class="who">${esc(a.party||'Unnamed party')}</span><span class="pp">${n} of ${cap||'?'} · ${(STLBL[a.status]||'Reserved').toLowerCase()}</span><span class="meter"><div style="width:${cap?Math.min(100,n/cap*100):100}%"></div></span>`
-  :a?`<span class="free">Free tonight</span>`:`<span class="free">Vacant</span>`;
- return `<button class="${cls}" data-id="${esc(r.id)}" aria-label="${esc(nameOf(r.id))}">${head}${body}</button>`}
+ const body=act?`<span class="who">${esc(a.party||'Unnamed party')}</span><span class="pp"><i class="bi bi-people"></i> ${n} of ${cap||'?'} · ${(STLBL[a.status]||'Reserved').toLowerCase()}</span><span class="meter"><div style="width:${cap?Math.min(100,n/cap*100):100}%"></div></span>`
+  :a?`<span class="free">Free this night</span>`:`<span class="free">Vacant</span>`;
+ return `<button class="${cls}" data-k="${esc(key)}" aria-label="${esc(roomLabel(r))}">${head}${body}</button>`}
 
 function render(){
- $('#floors').innerHTML=FLOORS.map(f=>`<div class="col-lg-6 floor"><h2>${f.name}<small>${f.tag}</small></h2><div class="plan">${
-   f.left.map((r,i)=>`<div style="grid-column:1;grid-row:${i+1};display:grid">${tile(r)}</div><div style="grid-column:3;grid-row:${i+1};display:grid">${tile(f.right[i])}</div>`).join('')
- }<div class="lobby"><span>LOBBY</span></div></div></div>`).join('');
- const act=ALL.filter(r=>S.rooms[r.id]&&on(S.rooms[r.id],F.night));
- const g=act.reduce((s,r)=>s+count(S.rooms[r.id]),0), cap=ALL.reduce((s,r)=>s+capOf(r.id),0), used=act.reduce((s,r)=>s+capOf(r.id),0);
+ S=Store.get('rooms');S.rooms||={};S.cap||={};
+ const vs=venuesOf(S);if(!vs.some(v=>v.id===V))V='as';const v=venue();
+ try{sessionStorage.setItem('room-venue',V)}catch(e){}
+ $('#venues').innerHTML=vs.map(x=>{const keys=keysOf(S,x),tot=x.rooms.length;return `<button class="vbtn${x.id===V?' active':''}" type="button" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><small>${keys.length} of ${tot} rooms${x.from?' · '+dShort(x.from)+'–'+dShort(x.to):''}</small><div class="bar2"><i style="width:${tot?keys.length/tot*100:0}%"></i></div></button>`}).join('')+
+  `<button class="vbtn add" type="button" id="addV"><i class="bi bi-plus-circle"></i>Add venue</button>`;
+ $('#vhead').innerHTML=`<div class="d-flex flex-wrap gap-2 align-items-start justify-content-between"><div><h2>${esc(v.name)}</h2>
+   <div class="text-mute">${v.address?esc(v.address)+' · ':''}booked ${v.from?dShort(v.from)+' → '+dShort(v.to):'—'} · ${v.rooms.length} rooms</div></div>
+   <div class="d-flex gap-2">${v.address?`<a class="btn btn-light border btn-sm" href="${esc(mapLink(v.name+' '+v.address))}" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill" style="color:var(--rani)"></i>Map</a>`:''}${v.builtin?'':`<button class="btn btn-light border btn-sm" type="button" id="editV"><i class="bi bi-pencil"></i>Edit venue</button>`}</div></div>`;
+ const days=daysOf(v),nights=days.slice(0,-1);if(F.night!=='all'&&!nights.includes(F.night))F.night='all';
+ $('#nights').innerHTML=['all',...nights].map(n=>`<button class="chip${F.night===n?' active':''}" type="button" data-n="${n}">${n==='all'?'All nights':'Night of '+dl(n)}</button>`).join('');
+ if(v.builtin){
+  $('#plan').innerHTML=`<div class="row g-4">${AS.floors.map(f=>`<div class="col-lg-6 floor"><h3>${f.name}<small>${f.tag}</small></h3><div class="plan">${
+   f.left.map((r,i)=>`<div style="grid-column:1;grid-row:${i+1};display:grid">${tile(v,r)}</div><div style="grid-column:3;grid-row:${i+1};display:grid">${tile(v,f.right[i])}</div>`).join('')
+  }<div class="lobby"><span>LOBBY</span></div></div></div>`).join('')}</div>`;
+ }else{
+  $('#plan').innerHTML=v.rooms.length?`<div class="row row-cols-2 row-cols-sm-3 row-cols-lg-4 row-cols-xxl-6 g-3 grid-rooms">${v.rooms.map(r=>`<div class="col d-flex">${tile(v,r)}</div>`).join('')}</div>`
+   :`<div class="card p-4 text-center"><p class="text-mute mb-2">No rooms in this venue yet.</p><div><button class="btn btn-primary" type="button" id="editV2"><i class="bi bi-plus-lg"></i>Add rooms</button></div></div>`;
+ }
+ const keys=v.rooms.map(r=>keyOf(v,r.id)),act=keys.filter(k=>S.rooms[k]&&on(S.rooms[k],F.night));
+ const g=act.reduce((s,k)=>s+count(S.rooms[k]),0),cap=v.rooms.reduce((s,r)=>s+capOf(S,keyOf(v,r.id),r),0),used=act.reduce((s,k)=>s+capOf(S,k,v.rooms.find(r=>keyOf(v,r.id)===k)),0);
  const sfx=F.night!=='all'?' · '+dl(F.night):'';
- stats($('#stats'),[[act.length+' / '+ALL.length,'rooms allotted'+sfx],[g,'guests housed'+sfx],[Math.max(0,cap-used),'beds free'+sfx],[act.filter(r=>S.rooms[r.id].status==='in').length,'checked in'+sfx]]);
- $('#nights').innerHTML=NIGHTS.map(n=>`<button class="chip${F.night===n?' active':''}" type="button" data-n="${n}">${n==='all'?'All nights':'Night of '+dl(n)}</button>`).join('');
- const rows=ALL.filter(r=>S.rooms[r.id]).filter(r=>on(S.rooms[r.id],F.night)).filter(r=>!F.q||match(r.id));
- const edit=Store.canEdit();
- $('#reg').innerHTML=rows.length?`<table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Room</th><th>Family</th><th>Guests</th><th>Stay</th><th class="edit-only">Phone</th><th class="noprint edit-only">Desk</th></tr></thead><tbody>${
-  rows.map(r=>{const a=S.rooms[r.id];return `<tr><td class="text-nowrap fw-bold">${esc(r.label||r.id)}</td><td>${esc(a.party)}<br><span class="pill ${a.status==='in'?'y':a.status==='out'?'':'w'}">${STLBL[a.status]||'Reserved'}</span></td><td>${count(a)}${(a.guests||[]).length?' · '+esc(a.guests.join(', ')):''}</td><td class="text-nowrap">${a.inD?dl(a.inD)+' → '+dl(a.outD):''}</td><td class="text-nowrap edit-only">${esc(a.phone)}</td>
-   <td class="noprint edit-only">${a.status==='in'?`<button class="btn btn-outline-secondary btn-sm" type="button" data-ck="${esc(r.id)}" data-to="out">Check out</button>`:a.status==='out'?`<button class="btn btn-light btn-sm border" type="button" data-ck="${esc(r.id)}" data-to="in">Undo</button>`:`<button class="btn btn-primary btn-sm" type="button" data-ck="${esc(r.id)}" data-to="in">Check in</button>`}</td></tr>`}).join('')
- }</tbody></table>`:`<p class="empty mb-0">No rooms allotted${F.night!=='all'||F.q?' for this filter':edit?' yet — tap a room on the plan to start':' yet'}.</p>`}
+ stats($('#stats'),[[act.length+' / '+v.rooms.length,'rooms allotted'+sfx],[g,'guests'+sfx],[Math.max(0,cap-used),'beds free'+sfx],[act.filter(k=>S.rooms[k].status==='in').length,'checked in'+sfx]]);
+ const rows=v.rooms.map(r=>[r,keyOf(v,r.id)]).filter(([,k])=>S.rooms[k]&&on(S.rooms[k],F.night)&&(!F.q||match(k)));
+ $('#reg').innerHTML=rows.length?rows.map(([r,k])=>{const a=S.rooms[k],st=a.status||'reserved';return `<div class="list-group-item">
+   <div class="rb ${st}">${esc(r.label||r.id)}</div>
+   <div style="min-width:0"><div class="fw-bold">${esc(a.party||'—')} <span class="pill ${st==='in'?'y':st==='out'?'':'w'}">${STLBL[st]}</span></div>
+    <div class="small text-mute"><i class="bi bi-people"></i> ${count(a)}${(a.guests||[]).length?' · '+esc(a.guests.join(', ')):''} · ${a.inD?dl(a.inD)+' → '+dl(a.outD):''}${a.phone?' · '+esc(a.phone):''}</div></div>
+   <div class="desk">${st==='in'?`<button class="btn btn-outline-secondary btn-sm w-100" type="button" data-ck="${esc(k)}" data-to="out">Check out</button>`:st==='out'?`<button class="btn btn-light border btn-sm w-100" type="button" data-ck="${esc(k)}" data-to="in">Undo</button>`:`<button class="btn btn-primary btn-sm w-100" type="button" data-ck="${esc(k)}" data-to="in"><i class="bi bi-box-arrow-in-right"></i>Check in</button>`}</div></div>`}).join('')
+  :`<div class="list-group-item empty">No rooms allotted${F.night!=='all'||F.q?' for this filter':' yet — tap a room above to start'}.</div>`;
+}
 
-function open(id){
- cur=id;const a=S.rooms[id]||{},r=BY[id];
- $('#dtn').textContent=nameOf(id);$('#dtb').textContent=r.beds?r.beds+' beds':'';
- $('#fCount').value=a.count||'';$('#share').hidden=!S.rooms[id];$('#share').href=shareLink(id);
+function open(key){
+ cur=key;const v=venue(),[,rid]=splitKey(key),r=v.rooms.find(x=>x.id===rid),a=S.rooms[key]||{};
+ $('#dtn').textContent=roomLabel(r);$('#dtb').textContent=v.name+(r.beds?' · '+r.beds+' beds':'');
+ $('#fCount').value=a.count||'';$('#share').hidden=!S.rooms[key];$('#share').href=shareLink(key);
  $('#fParty').value=a.party||'';$('#fGuests').value=(a.guests||[]).join('\n');$('#fPhone').value=a.phone||'';$('#fNotes').value=a.notes||'';
- $('#fCap').value=capOf(id)||'';
- const opt=DATES.map(d=>`<option value="${d}">${dl(d)}</option>`).join('');$('#fIn').innerHTML=opt;$('#fOut').innerHTML=opt;
- $('#fIn').value=clampD(a.inD,'2026-12-10');$('#fOut').value=clampD(a.outD,'2026-12-13');
- seg($('#fStat'),STATS,a.status||'reserved');
- $('#clr').style.visibility=S.rooms[id]?'visible':'hidden';check();
- const ro=!Store.canEdit();$('#frm').querySelectorAll('input,textarea,select,.seg .chip').forEach(x=>x.disabled=ro);
- dlg.open()}
+ $('#fCap').value=capOf(S,key,r)||'';
+ const days=daysOf(v),opt=days.map(d=>`<option value="${d}">${dl(d)}</option>`).join('');$('#fIn').innerHTML=opt;$('#fOut').innerHTML=opt;
+ const clamp=(d,def)=>!d?def:d<days[0]?days[0]:d>days[days.length-1]?days[days.length-1]:d;
+ $('#fIn').value=clamp(a.inD,days[0]);$('#fOut').value=clamp(a.outD,days[days.length-1]);
+ seg($('#fStat'),STATS,a.status||'reserved');$('#clr').style.visibility=S.rooms[key]?'visible':'hidden';check();dlg.open()}
 const guests=()=>$('#fGuests').value.split('\n').map(s=>s.trim()).filter(Boolean);
-function shareLink(id){const a=S.rooms[id];if(!a)return '#';
- const txt=`Namaste ${a.party||''}!\nYour stay for Mehak & Raghav's wedding:\nRoom ${nameOf(id).replace('Room ','')} at Aggarwal Sadan, Padampur bypass road, Sri Ganganagar\n${a.inD?dl(a.inD)+' → '+dl(a.outD):''}\nMap: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Aggarwal Sadan Padampur bypass road Sri Ganganagar')}`;
- let d=String(a.phone||'').replace(/[^\d]/g,'');if(d.length===10)d='91'+d;
- return `https://wa.me/${d}?text=${encodeURIComponent(txt)}`}
+function shareLink(key){const a=S.rooms[key];if(!a)return '#';const v=venue(),[,rid]=splitKey(key),r=v.rooms.find(x=>x.id===rid);
+ const txt=`Namaste ${a.party||''}!\nYour stay for Mehak & Raghav's wedding:\n${roomLabel(r)} at ${v.name}${v.address?', '+v.address:''}\n${a.inD?dl(a.inD)+' → '+dl(a.outD):''}\nMap: ${mapLink(v.name+' '+(v.address||''))}`;
+ let d=String(a.phone||'').replace(/[^\d]/g,'');if(d.length===10)d='91'+d;return `https://wa.me/${d}?text=${encodeURIComponent(txt)}`}
 function check(){const n=guests().length||(+$('#fCount').value||0),c=+$('#fCap').value||0,w=[];
  if(c&&n>c)w.push(`${n} guests for ${c} places — add extra mattresses or move someone.`);
- if($('#fOut').value<=$('#fIn').value)w.push('Check-out must be after check-in.');
- $('#warn').textContent=w.join(' ')}
+ if($('#fOut').value<=$('#fIn').value)w.push('Check-out must be after check-in.');$('#warn').textContent=w.join(' ')}
 const commit=()=>{Store.set('rooms',S);render()};
 
+let editing=null;
+function parseRooms(t){const seen=new Set();return t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/[,\t;]/).map(x=>x.trim());const name=p[0];let beds='',cap='';
+ const x=(p[1]||'');if(/^\d+(\+\d+)+$/.test(x))beds=x;else if(/^\d+$/.test(x))cap=+x;let id=slug(name),i=2;while(seen.has(id))id=slug(name)+'-'+i++;seen.add(id);return {id,label:name,beds,cap}})}
+const roomsText=v=>v.rooms.map(r=>[r.label||r.id,r.beds||r.cap||''].filter(x=>x!=='').join(', ')).join('\n');
+function openVenue(v){editing=v?v.id:null;$('#vt').textContent=v?'Edit venue':'New venue';
+ $('#vName').value=v?.name||'';$('#vAddr').value=v?.address||'';$('#vFrom').value=v?.from||'2026-12-10';$('#vTo').value=v?.to||'2026-12-13';$('#vRooms').value=v?roomsText(v):'';
+ $('#vDel').style.visibility=v?'visible':'hidden';$('#vWarn').textContent='';vprev();vdlg.open()}
+function vprev(){const r=parseRooms($('#vRooms').value);$('#vPrev').textContent=r.length?`${r.length} rooms · ${r.reduce((s,x)=>s+(+x.cap||bedsSum(x)),0)} people capacity`:''}
+$('#vRooms').addEventListener('input',vprev);
+$('#vfrm').addEventListener('submit',async e=>{e.preventDefault();
+ const name=$('#vName').value.trim(),from=$('#vFrom').value,to=$('#vTo').value;if(!name||!from||!to)return;
+ if(to<=from){$('#vWarn').textContent='Check-out date must be after check-in date.';return}
+ const old=editing?(S.venues||[]).find(x=>x.id===editing):null;
+ let rooms=parseRooms($('#vRooms').value);
+ if(old){
+  rooms=rooms.map(r=>{const same=old.rooms.find(o=>(o.label||o.id)===r.label);return same?{...r,id:same.id}:r});
+  const gone=old.rooms.filter(o=>!rooms.some(r=>r.id===o.id)&&S.rooms[keyOf(old,o.id)]);
+  if(gone.length){vdlg.close();if(!(await ask(`${gone.map(roomLabel).join(', ')} ${gone.length>1?'have':'has'} guests allotted and will be removed with ${gone.length>1?'their':'its'} allotment. Continue?`,'Remove')))return;
+   undoMark('rooms');gone.forEach(o=>delete S.rooms[keyOf(old,o.id)])}
+ }
+ S.venues||=[];
+ if(old)Object.assign(old,{name,address:$('#vAddr').value.trim(),from,to,rooms});
+ else{let id=slug(name),i=2;while(id==='as'||S.venues.some(x=>x.id===id))id=slug(name)+'-'+i++;S.venues.push({id,name,address:$('#vAddr').value.trim(),from,to,rooms});V=id}
+ vdlg.close();commit()});
+$('#vDel').addEventListener('click',()=>{const v=(S.venues||[]).find(x=>x.id===editing);if(!v)return;vdlg.close();undoMark('rooms');
+ Object.keys(S.rooms).forEach(k=>{if(splitKey(k)[0]===v.id)delete S.rooms[k]});S.venues=S.venues.filter(x=>x!==v);V='as';commit()});
+
 document.addEventListener('click',e=>{
- const ck=e.target.closest('[data-ck]');if(ck){if(!Store.canEdit())return;const a=S.rooms[ck.dataset.ck];if(a){a.status=ck.dataset.to;a[ck.dataset.to==='in'?'inAt':'outAt']=new Date().toISOString();commit()}return}
+ const vb=e.target.closest('[data-v]');if(vb){V=vb.dataset.v;F.night='all';render();return}
+ if(e.target.closest('#addV')){openVenue(null);return}
+ if(e.target.closest('#editV,#editV2')){openVenue(venue());return}
+ const ck=e.target.closest('[data-ck]');if(ck){const a=S.rooms[ck.dataset.ck];if(a){a.status=ck.dataset.to;a[ck.dataset.to==='in'?'inAt':'outAt']=new Date().toISOString();commit()}return}
  const n=e.target.closest('[data-n]');if(n){F.night=n.dataset.n;render();return}
- const t=e.target.closest('.room[data-id]');if(t)open(t.dataset.id)});
+ const t=e.target.closest('.room[data-k]');if(t)open(t.dataset.k)});
 $('#q').addEventListener('input',e=>{F.q=e.target.value.trim();render()});
 ['#fGuests','#fCap','#fIn','#fOut','#fCount'].forEach(s=>$(s).addEventListener('input',check));
-$('#frm').addEventListener('submit',e=>{e.preventDefault();if(!Store.canEdit())return;if($('#fOut').value<=$('#fIn').value){check();return}
- const id=cur,c=$('#fCap').value;S.cap||={};
- if(c===''||+c===bedsSum(id))delete S.cap[id];else S.cap[id]=+c;
- const prev=S.rooms[id]||{};
- S.rooms[id]={party:$('#fParty').value.trim(),guests:guests(),count:+$('#fCount').value||0,phone:$('#fPhone').value.trim(),
+$('#frm').addEventListener('submit',e=>{e.preventDefault();if($('#fOut').value<=$('#fIn').value){check();return}
+ const key=cur,v=venue(),r=v.rooms.find(x=>x.id===splitKey(key)[1]),c=$('#fCap').value;
+ if(c===''||+c===(+r.cap||bedsSum(r)))delete S.cap[key];else S.cap[key]=+c;
+ S.rooms[key]={party:$('#fParty').value.trim(),guests:guests(),count:+$('#fCount').value||0,phone:$('#fPhone').value.trim(),
   inD:$('#fIn').value,outD:$('#fOut').value,status:$('#fStat').dataset.val,notes:$('#fNotes').value.trim()};
  dlg.close();commit()});
-$('#clr').addEventListener('click',()=>{undoMark('rooms');const id=cur,a=S.rooms[id];delete S.rooms[id];dlg.close();commit()});
+$('#clr').addEventListener('click',()=>{undoMark('rooms');delete S.rooms[cur];dlg.close();commit()});
 $('#print').addEventListener('click',()=>{F.night='all';F.q='';render();window.print()});
 async function copy(txt,btn){const o=btn.innerHTML;try{await navigator.clipboard.writeText(txt);btn.innerHTML='<i class="bi bi-check2"></i>Copied'}catch(e){btn.textContent='Copy blocked'}setTimeout(()=>btn.innerHTML=o,1800)}
-$('#copyAll').addEventListener('click',e=>{const L=['*Aggarwal Sadan – room allotment*',''];
- ALL.filter(r=>S.rooms[r.id]).forEach(r=>{const a=S.rooms[r.id];L.push(`${r.label||'Room '+r.id}: ${a.party||'—'} (${count(a)}) ${a.inD?dl(a.inD)+'–'+dl(a.outD):''}${a.phone?' · '+a.phone:''}`);if((a.guests||[]).length)L.push('   '+a.guests.join(', '))});
+$('#copyAll').addEventListener('click',e=>{const v=venue(),L=[`*${v.name} – room allotment*`,''];
+ v.rooms.forEach(r=>{const a=S.rooms[keyOf(v,r.id)];if(!a)return;L.push(`${roomLabel(r)}: ${a.party||'—'} (${count(a)}) ${a.inD?dl(a.inD)+'–'+dl(a.outD):''}${a.phone?' · '+a.phone:''}`);if((a.guests||[]).length)L.push('   '+a.guests.join(', '))});
  copy(L.join('\n'),e.currentTarget)});
-$('#copyFree').addEventListener('click',e=>{const n=F.night==='all'?null:F.night;
- const v=ALL.filter(r=>{const a=S.rooms[r.id];return !a||(n&&!on(a,n))}).map(r=>`${r.label||r.id}${r.beds?' ('+r.beds+')':''}`);
- copy(`Vacant rooms${n?' on night of '+dl(n):''}: `+(v.join(', ')||'none'),e.currentTarget)});
-Store.on('change',()=>{S=Store.get('rooms');render()});Store.on('status',render);
+$('#copyFree').addEventListener('click',e=>{const v=venue(),n=F.night==='all'?null:F.night;
+ const free=v.rooms.filter(r=>{const a=S.rooms[keyOf(v,r.id)];return !a||(n&&!on(a,n))}).map(r=>`${r.label||r.id}${r.beds?' ('+r.beds+')':r.cap?' ('+r.cap+')':''}`);
+ copy(`${v.name} — vacant rooms${n?' on night of '+dl(n):''}: `+(free.join(', ')||'none'),e.currentTarget)});
+Store.on('change',render);Store.on('status',render);
 render();
 </script>
 </body>

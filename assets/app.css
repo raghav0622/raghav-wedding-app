@@ -207,3 +207,59 @@ body:not(.can-edit) .edit-only{display:none!important}
 
 .dropdown-item.active,.dropdown-item:active{background:var(--plum);color:#fff}
 @media(min-width:992px) and (max-width:1199.98px){.app-nav .nav-link i{display:none}}
+
+/* ---------- portrait photos on wide / landscape screens ----------
+   Phones (portrait): photo fills the hero.
+   Landscape tablets, laptops, big screens: whole photo in a framed portrait card,
+   with a blurred copy of the same photo as the background. */
+.frames{display:none}
+.frames img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 32%;opacity:0;transition:opacity 1.4s ease;transform:scale(1.04)}
+.frames img.on{opacity:1;animation:kenburns2 14s ease-in-out infinite alternate}
+@keyframes kenburns2{from{transform:scale(1.04)}to{transform:scale(1.1)}}
+@media (min-width:992px),(orientation:landscape) and (min-width:640px){
+  .hero.photo{min-height:min(82vh,760px);align-items:center}
+  .hero.photo .bgphoto{filter:blur(30px) saturate(1.25) brightness(.62);transform:scale(1.25);animation:none}
+  .hero.photo::before{background:radial-gradient(70% 90% at 75% 50%,transparent 0,#2a0f22aa 70%),linear-gradient(90deg,#2a0f22f0 0%,#2a0f22b0 38%,#2a0f2240 70%,#2a0f2280 100%)}
+  .frames{display:block;position:absolute;z-index:1;top:50%;right:max(6vw,28px);transform:translateY(-50%);
+    height:min(70vh,640px);aspect-ratio:2/3;border-radius:26px;overflow:hidden;
+    box-shadow:0 30px 80px #000a,0 0 0 6px #ffffff1f,0 0 0 12px #f4a3002e;animation:frame-in 1s cubic-bezier(.2,.8,.2,1) both}
+  .hero.photo .container{position:relative;z-index:2;padding-right:calc(min(70vh,640px)*2/3 + 8vw)}
+  .ghero .container{text-align:start!important}
+}
+@media (orientation:landscape) and (max-height:520px){   /* phone turned sideways */
+  .hero.photo{min-height:calc(100svh - 52px - 62px);padding:16px 0 26px}
+  .frames{height:calc(100svh - 52px - 62px - 44px);right:4vw}
+  .hero.photo h1{font-size:clamp(26px,5vw,38px)}
+  .hero.photo .lead{font-size:14px}
+  .hero.photo .count{max-width:330px!important}.hero.photo .count .stat{padding:6px 10px}.hero.photo .count .stat b{font-size:26px}
+  .hero.photo .container{padding-right:calc((100svh - 158px)*2/3 + 6vw)}
+}
+@keyframes frame-in{from{opacity:0;transform:translateY(-46%) scale(.96)}to{opacity:1;transform:translateY(-50%)}}
+
+/* splash: on wide / landscape screens show the whole photo in a card over a blurred copy */
+#splash .card-ph{display:none}
+@media (min-width:768px),(orientation:landscape){
+  #splash{place-items:center}
+  #splash .ph{filter:blur(34px) saturate(1.2) brightness(.55);transform:scale(1.3)!important}
+  #splash .card-ph{display:block;position:relative;z-index:2;height:min(58vh,560px);aspect-ratio:2/3;border-radius:24px;overflow:hidden;box-shadow:0 30px 80px #000a,0 0 0 6px #ffffff1f}
+  #splash .card-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 32%;opacity:0;transition:opacity 1s ease}
+  #splash .card-ph img.on{opacity:1}
+  #splash .stack{display:flex;flex-direction:column;align-items:center;gap:18px;position:relative;z-index:2}
+  #splash .txt{padding-bottom:0}
+}
+@media (orientation:landscape) and (max-height:520px){
+  #splash .stack{flex-direction:row;gap:28px}
+  #splash .card-ph{height:78vh}
+}
+
+/* ---------- loaders ---------- */
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+.skel,.is-loading .empty{color:transparent!important;border-radius:14px;min-height:66px;border:0!important;
+  background:linear-gradient(100deg,var(--bs-tertiary-bg) 30%,color-mix(in srgb,var(--bs-tertiary-bg) 35%,#fff) 50%,var(--bs-tertiary-bg) 70%);
+  background-size:300% 100%;animation:shimmer 1.2s linear infinite}
+[data-bs-theme=dark] .skel,[data-bs-theme=dark] .is-loading .empty{background-image:linear-gradient(100deg,#2a1823 30%,#3a2531 50%,#2a1823 70%)}
+.is-loading .empty *{visibility:hidden}
+.is-loading .list-group-item.empty{margin:6px;min-height:58px}
+.is-loading .hero .stat b{color:transparent;background:#ffffff26;border-radius:8px;width:56%;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.btn .spinner-border{width:1em;height:1em;border-width:.15em}

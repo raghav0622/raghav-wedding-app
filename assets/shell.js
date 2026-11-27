@@ -10,7 +10,7 @@ const PAGES = [
   { href: '/today', label: 'Today', icon: 'calendar-day', tab: 1 },
   { href: '/schedule', label: 'Schedule', icon: 'clock-history', tab: 1 },
   { href: '/checklists', label: 'Checklists', icon: 'ui-checks', tab: 1 },
-  { href: '/rooms', label: 'Aggarwal Sadan Rooms', short: 'Rooms', icon: 'building', tab: 1, admin: true },
+  { href: '/rooms', label: 'Rooms', icon: 'building', tab: 1, admin: true },
   { href: '/contacts', label: 'Contacts', icon: 'person-lines-fill', admin: true },
   { href: '/messages', label: 'Messages', icon: 'chat-heart', admin: true },
   { href: '/tasks', label: 'Tasks', icon: 'list-check', admin: true },
@@ -25,6 +25,13 @@ const here = location.pathname.replace(/\.html$/, '').replace(/\/index$/, '/') |
 const visible = () => PAGES.filter(p => !p.admin || Store.canEdit());
 const NP = () => window.NProgress;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- loaders: shimmer placeholders + top bar until the first data arrives ----------
+if (Store.mode !== 'local') document.body.classList.add('is-loading');
+if (window.NProgress && Store.mode !== 'local') { NProgress.configure({ showSpinner: false, trickleSpeed: 140, minimum: 0.12 }); NProgress.start(); }
+function loadedNow() { if (!document.body.classList.contains('is-loading')) return; document.body.classList.remove('is-loading'); window.NProgress && NProgress.done(); }
+Store.on('loaded', loadedNow);
+setTimeout(loadedNow, 8000);
 
 // ---------- top navbar ----------
 const nav = document.createElement('nav');
@@ -48,12 +55,14 @@ try {
     sessionStorage.setItem('mr-splash', '1');
     splash = document.createElement('div'); splash.id = 'splash'; splash.setAttribute('aria-hidden', 'true');
     splash.innerHTML = PHOTOS.map(p => `<div class="ph" style="background-image:url('${p}')"></div>`).join('') +
-      '<div class="txt"><div class="tag">#RAGHAVKIMEHAK</div><h1>Mehak &amp; Raghav</h1><div class="when">9 – 12 December 2026 · Sri Ganganagar</div><div class="bar"><i></i></div></div>';
+      '<div class="stack"><div class="card-ph">' + PHOTOS.map(p => `<img src="${p.replace('.jpg', '-1080.jpg')}" alt="" decoding="async">`).join('') + '</div>' +
+      '<div class="txt"><div class="tag">#RAGHAVKIMEHAK</div><h1>Mehak &amp; Raghav</h1><div class="when">9 – 12 December 2026 · Sri Ganganagar</div><div class="bar"><i></i></div></div></div>';
     document.body.prepend(splash);
-    const ph = [...splash.querySelectorAll('.ph')];
+    const ph = [...splash.querySelectorAll('.ph')], fr = [...splash.querySelectorAll('.card-ph img')];
     let k = Math.floor(Math.random() * ph.length);
-    requestAnimationFrame(() => ph[k].classList.add('on'));
-    const rot = setInterval(() => { ph[k].classList.remove('on'); k = (k + 1) % ph.length; ph[k].classList.add('on'); }, 1300);
+    const show = on => { ph[k].classList.toggle('on', on); fr[k].classList.toggle('on', on); };
+    requestAnimationFrame(() => show(true));
+    const rot = setInterval(() => { show(false); k = (k + 1) % ph.length; show(true); }, 1300);
     const t0 = Date.now();
     const hide = () => { if (!splash) return; clearInterval(rot); splash.classList.add('out'); const s = splash; splash = null; setTimeout(() => s.remove(), 800); };
     splash.addEventListener('click', hide);
@@ -162,7 +171,7 @@ function status() {
   const saving = cloud && edit && st === 'saving';
   if (NP()) { if (saving && !wasSaving) NP().start(); if (!saving && wasSaving) NP().done(); }
   wasSaving = saving;
-  if (Store.mode === 'pending') return msg('Loading…', 'off');
+  if (Store.mode === 'pending' || (cloud && !Store.loaded())) return msg('Loading…', 'saving');
   if (Store.mode === 'offline') return msg('Offline — view only', 'err');
   if (!cloud) return msg('On this device', 'off');
   if (st === 'error' && u) return msg('Not saved — ' + Store.error(), 'err');
@@ -175,8 +184,11 @@ Store.on('status', status);
 Store.on('error', e => msg('Cloud error: ' + (e.code || e.message || e), 'err'));
 
 $('#auth').addEventListener('click', async () => {
+  const b = $('#auth'); const html = b.innerHTML; b.disabled = true;
+  b.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>' + (Store.user() ? 'Signing out' : 'Opening Google') + '</span>';
   try { Store.user() ? await Store.signOut() : await Store.signIn(); }
   catch (e) { msg((Store.user() ? 'Sign-out' : 'Sign-in') + ' failed: ' + (e.code || e.message), 'err'); }
+  finally { b.disabled = false; b.innerHTML = html; status(); }
 });
 $('#retry').addEventListener('click', () => Store.retry());
 
@@ -187,7 +199,7 @@ $('#install').addEventListener('click', install);
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
 // ---------- NProgress on page changes ----------
-if (NP()) { NP().configure({ showSpinner: false, trickleSpeed: 120, minimum: 0.15 }); NP().done(); }
+if (NP() && Store.mode === 'local') NP().done();
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href]'); if (!a || !NP() || a.target === '_blank' || e.metaKey || e.ctrlKey) return;
   const u = new URL(a.href, location.href);

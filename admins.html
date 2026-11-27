@@ -45,27 +45,28 @@
 <script type="module">
 import { Store, OWNERS, DATA_SECTIONS } from '/assets/store.js';
 import { ask, undoMark } from '/assets/shell.js';
-import { $, esc, download, today, nameOf } from '/assets/ui.js';
+import { $, esc, download, today, nameOf, busy } from '/assets/ui.js';
+import { venueOfKey, roomOfKey, roomLabel } from '/assets/venues.js';
 function render(){
  $('#list').innerHTML=OWNERS.map(e=>`<div class="list-group-item row-item"><i class="bi bi-shield-fill-check" style="color:var(--leaf)"></i><div class="grow"><span class="t" style="font-size:15px">${esc(nameOf(e))}</span><span class="m">${esc(e)}</span></div><span class="pill y">Owner</span></div>`).join('')+
   Store.extraAdmins().map(e=>`<div class="list-group-item row-item"><i class="bi bi-person-check"></i><div class="grow"><span class="t" style="font-size:15px">${esc(nameOf(e))}</span><span class="m">${esc(e)}</span></div><button class="btn btn-outline-danger btn-sm" type="button" data-r="${esc(e)}">Remove</button></div>`).join('')}
 async function setList(list){$('#msg').textContent='Saving…';try{await Store.setAdmins(list);$('#msg').textContent='Updated.'}catch(e){$('#msg').textContent='Could not update: '+(e.code||e.message)}}
-$('#add').addEventListener('submit',async e=>{e.preventDefault();const v=$('#em').value.trim().toLowerCase();if(!v)return;if(Store.admins().includes(v)){$('#msg').textContent='Already an admin.';return}await setList([...Store.extraAdmins(),v]);$('#em').value=''});
+$('#add').addEventListener('submit',e=>{e.preventDefault();const v=$('#em').value.trim().toLowerCase();if(!v)return;if(Store.admins().includes(v)){$('#msg').textContent='Already an admin.';return}busy($('#add button'),async()=>{await setList([...Store.extraAdmins(),v]);$('#em').value=''})});
 document.addEventListener('click',async e=>{const r=e.target.closest('[data-r]');if(!r)return;if(await ask(`Remove ${r.dataset.r} as admin? They will become view-only.`,'Remove'))await setList(Store.extraAdmins().filter(x=>x!==r.dataset.r))});
 const LABEL={rooms:'Rooms',schedule:'Schedule',contacts:'Contacts',tasks:'Tasks',checklists:'Checklists'};
 function allData(){const d={exportedAt:new Date().toISOString(),by:Store.email()};DATA_SECTIONS.forEach(s=>d[s]=Store.get(s));d.messages=Store.messages();return d}
 const flat=v=>Array.isArray(v)?v.map(x=>typeof x==='object'?Object.values(x).filter(Boolean).join(' — '):x).join('; '):v&&typeof v==='object'?JSON.stringify(v):v;
 function rows(s,d){
- if(s==='rooms')return Object.entries(d.rooms||{}).map(([k,a])=>({room:k,...a,guests:(a.guests||[]).join(', ')}));
+ if(s==='rooms')return Object.entries(d.rooms||{}).map(([k,a])=>{const v=venueOfKey(d,k);return {venue:v?v.name:'',room:roomLabel(roomOfKey(d,k))||k,...a,guests:(a.guests||[]).join(', ')}});
  if(s==='checklists')return (d.lists||[]).flatMap(l=>(l.items||[]).map(i=>({list:l.name,function:l.fn||'',item:i.text,done:!!i.done})));
  if(s==='schedule')return (d.events||[]).map(e=>({...e,duties:(e.duties||[]).map(x=>x.job+(x.who?' — '+x.who:'')).join('; ')}));
  return (d.items||[]).map(x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,flat(v)])))}
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=()=>res(window.XLSX);sc.onerror=()=>rej(new Error('Could not load the Excel tool — check internet'));document.head.appendChild(sc)})}
-$('#bxl').addEventListener('click',async()=>{$('#bmsg').textContent='Preparing Excel…';
+$('#bxl').addEventListener('click',e=>busy(e.currentTarget,async()=>{$('#bmsg').textContent='Preparing Excel…';
  try{const X=await loadXLSX(),wb=X.utils.book_new(),d=allData();
   DATA_SECTIONS.forEach(s=>{const r=rows(s,d[s]);X.utils.book_append_sheet(wb,X.utils.json_to_sheet(r.length?r:[{note:'empty'}]),LABEL[s]||s)});
   X.utils.book_append_sheet(wb,X.utils.json_to_sheet(d.messages.length?d.messages.map(m=>({at:m.at,by:m.by,text:m.text,pinned:!!m.pinned})):[{note:'empty'}]),'Messages');
-  X.writeFile(wb,`wedding-planner-${today()}.xlsx`);$('#bmsg').textContent='Excel downloaded.'}catch(e){$('#bmsg').textContent=e.message}});
+  X.writeFile(wb,`wedding-planner-${today()}.xlsx`);$('#bmsg').textContent='Excel downloaded.'}catch(e){$('#bmsg').textContent=e.message}}));
 $('#bjs').addEventListener('click',()=>{download(`wedding-planner-backup-${today()}.json`,JSON.stringify(allData(),null,1),'application/json');$('#bmsg').textContent='Backup file downloaded.'});
 $('#rjs').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  let d;try{d=JSON.parse(await f.text())}catch(x){$('#bmsg').textContent='That is not a backup file.';return}

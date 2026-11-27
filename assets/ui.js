@@ -54,6 +54,14 @@ export function modal(el) {
   };
 }
 
+// Show a spinner on a button while an async job runs
+export async function busy(btn, job) {
+  if (!btn || btn.disabled) return;
+  const html = btn.innerHTML; btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border" role="status" aria-hidden="true"></span>' + btn.textContent.trim();
+  try { return await job(); } finally { btn.disabled = false; btn.innerHTML = html; }
+}
+
 // Download a text file
 export function download(name, text, type = 'text/plain') {
   const a = document.createElement('a');

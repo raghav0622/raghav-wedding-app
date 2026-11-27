@@ -40,14 +40,14 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import { ask } from '/assets/shell.js';
-import { $, esc } from '/assets/ui.js';
+import { $, esc, busy } from '/assets/ui.js';
 const when=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 function render(){const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
  $('#board').innerHTML=M.length?M.map(m=>`<div class="msg ${Store.mine(m)?'me':''} ${m.pinned?'pin':''}"><div class="d-flex justify-content-between gap-2 small"><b>${m.pinned?'<span class="pill w"><i class="bi bi-pin-angle-fill"></i> Pinned</span> ':''}${esc(m.by)}</b><span class="text-mute">${when(m.at)}</span></div><p>${esc(m.text)}</p>
   ${Store.canEdit()?`<div class="mt-2"><button class="act" type="button" data-p="${esc(m.id)}" data-v="${m.pinned?'':'1'}">${m.pinned?'Unpin':'Pin to top'}</button><button class="act" type="button" data-x="${esc(m.id)}">Delete</button></div>`:''}</div>`).join('')
   :'<p class="empty">No messages yet.</p>'}
-$('#post').addEventListener('submit',async e=>{e.preventDefault();const t=$('#txt').value.trim();if(!t)return;$('#pmsg').textContent='Posting…';
- try{await Store.post(t);$('#txt').value='';$('#pmsg').textContent=''}catch(err){$('#pmsg').textContent='Could not post: '+(err.code||err.message)}});
+$('#post').addEventListener('submit',e=>{e.preventDefault();const t=$('#txt').value.trim();if(!t)return;
+ busy($('#post button[type=submit]'),async()=>{try{await Store.post(t);$('#txt').value='';$('#pmsg').textContent=''}catch(err){$('#pmsg').textContent='Could not post: '+(err.code||err.message)}})});
 document.addEventListener('click',async e=>{const p=e.target.closest('[data-p]');if(p){try{await Store.pinMessage(p.dataset.p,!!p.dataset.v)}catch(err){}return}
  const x=e.target.closest('[data-x]');if(!x)return;if(await ask('Delete this message for everyone?','Delete')){try{await Store.removeMessage(x.dataset.x)}catch(err){}}});
 Store.on('change',render);Store.on('status',render);render();

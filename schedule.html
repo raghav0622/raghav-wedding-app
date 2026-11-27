@@ -38,6 +38,17 @@
 .ebar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .ebar .btn{min-height:34px;font-size:13px;padding:0 12px;border-radius:999px}
 .today .dayh::after{content:"Today";font:700 12px Mukta,sans-serif;background:var(--rani);color:#fff;border-radius:6px;padding:1px 8px}
+.nek{margin-top:10px;border-top:1px dashed color-mix(in srgb,var(--bs-body-color) 20%,transparent);padding-top:8px}
+.nek .hd{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700;color:var(--bs-secondary-color);text-transform:none}
+.nek .row-n{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:start;padding:5px 0;font-size:14px}
+.nek .row-n.done .it{text-decoration:line-through;color:var(--bs-secondary-color)}
+.nek .amt{font:400 16px/1.2 "Rozha One",serif;white-space:nowrap}
+.nek .rem{display:block;font-size:12px;color:var(--bs-secondary-color)}
+.nek-ed .r{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 96px 36px;gap:6px;margin-bottom:6px}
+.nek-ed .r .rm{grid-column:1/-2}
+.nek-ed .r input{min-height:40px;font-size:15px;padding:6px 10px}
+.nek-ed .x{border:0;background:none;color:var(--bs-secondary-color);font-size:18px}
+@media(max-width:575.98px){.nek-ed .r{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px}.nek-ed .r .a{grid-column:1/2}.nek-ed .r .rm{grid-column:2/3}.nek-ed .r .x{grid-row:1;grid-column:3}}
 </style>
 </head>
 <body>
@@ -63,6 +74,13 @@
     <div class="mb-3"><label class="form-label" for="eDress">Dress code</label><input id="eDress" class="form-control" placeholder="e.g. Yellow"></div>
     <div class="mb-3"><span class="form-label d-block">Status</span><div class="seg" id="eStatus"></div></div>
     <div class="mb-3"><label class="form-label" for="eDuties">Duties — one per line: job — person</label><textarea id="eDuties" class="form-control" rows="4" placeholder="Food — Sunil&#10;Music — Ankit"></textarea></div>
+    <div class="mb-3 p-3 rounded-4" style="background:var(--bs-tertiary-bg)">
+      <div class="d-flex justify-content-between align-items-baseline mb-2"><span class="fw-bold">Nek / rasam <span class="small text-mute fw-normal">— who performs it, shagun ₹ (admins only)</span></span><span class="small fw-bold" id="nekTot"></span></div>
+      <div class="nek-ed" id="nekEd"></div>
+      <div class="d-flex flex-wrap gap-2 mt-1"><button class="btn btn-light border btn-sm" type="button" id="nekAdd"><i class="bi bi-plus-lg"></i>Add nek</button></div>
+      <div class="chips mt-2 mb-0 pb-0" id="nekSug"></div>
+      <datalist id="rel"></datalist>
+    </div>
     <div class="mb-3"><label class="form-label" for="eNotes">Notes</label><textarea id="eNotes" class="form-control" rows="2"></textarea></div>
     <div class="form-check"><input class="form-check-input" type="checkbox" id="ePriv"><label class="form-check-label" for="ePriv">Family only — hide from the guest page</label></div>
    </div>
@@ -81,12 +99,30 @@ const key=e=>e.date+(e.time||'00:00');
 const sorted=()=>(S.events||[]).slice().sort((a,b)=>key(a).localeCompare(key(b)));
 const parseDuties=t=>t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.split(/\s+[—–-]\s+|:\s*/);return m.length>1?{job:m[0].trim(),who:m.slice(1).join(' ').trim()}:{job:l,who:''}});
 const dutiesText=d=>(d||[]).map(x=>x.who?`${x.job} — ${x.who}`:x.job).join('\n');
+// ---- nek / rasam (admins only) ----
+const REL=['Jija ji','Fufa ji','Bua ji','Mama ji','Mami ji','Masi ji','Mausa ji','Nana ji','Nani ji','Dada ji','Dadi ji','Chacha ji','Chachi ji','Tau ji','Tai ji','Bhabhi','Behen','Bhai','Devar','Nanad','Pandit ji','Nai / Nain','Ghodi wala','Band wale'];
+const SUG=[['Tilak','Mama ji'],['Sehra bandhi','Jija ji'],['Kalgi lagana','Jija ji'],['Surma','Bhabhi'],['Ghodi chadhai','Behen'],['Baag pakdai','Behen'],['Milni','Fufa ji'],['Milni','Mama ji'],['Chooda','Mama ji'],['Kaleere','Bua ji'],['Bhaat','Mama ji'],['Haldi','Bua ji'],['Mehendi','Bua ji'],['Joota chupai','Behen'],['Dwar rokai','Behen'],['Pheras','Pandit ji']];
+const rupee=n=>'₹'+Math.round(+n||0).toLocaleString('en-IN');
+const nekTotal=l=>(l||[]).reduce((s,x)=>s+(+x.amt||0),0);
+function nekCard(e){const l=e.nek||[];return `<div class="nek"><div class="hd"><span><i class="bi bi-gift"></i> Nek / rasam · ${l.filter(x=>x.done).length}/${l.length} done</span><span>Shagun ${rupee(nekTotal(l))}</span></div>
+ ${l.map(x=>`<div class="row-n ${x.done?'done':''}"><input class="form-check-input m-0 mt-1" type="checkbox" data-nk="${esc(e.id)}|${esc(x.id)}" ${x.done?'checked':''} aria-label="Done">
+  <div class="it"><b>${esc(x.item||'Nek')}</b>${x.who?` — <span class="pill w">${esc(x.who)}</span>`:''}${x.remarks?`<span class="rem">${esc(x.remarks)}</span>`:''}</div><span class="amt">${+x.amt?rupee(x.amt):''}</span></div>`).join('')}</div>`}
+let NEK=[];
+function nekRow(x){return `<div class="r" data-id="${esc(x.id)}"><input class="form-control it" placeholder="Nek / rasam" value="${esc(x.item||'')}" aria-label="Nek or rasam">
+ <input class="form-control wh" list="rel" placeholder="Who (e.g. Jija ji)" value="${esc(x.who||'')}" aria-label="Who performs it">
+ <input class="form-control a" type="number" min="0" inputmode="numeric" placeholder="₹ shagun" value="${x.amt||''}" aria-label="Shagun amount">
+ <button class="x" type="button" data-rmn aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+ <input class="form-control rm" placeholder="Remarks (item, envelope, timing…)" value="${esc(x.remarks||'')}" aria-label="Remarks"></div>`}
+function readNek(){return [...$('#nekEd').querySelectorAll('.r')].map(r=>{const old=NEK.find(x=>x.id===r.dataset.id)||{};return {id:r.dataset.id,item:r.querySelector('.it').value.trim(),who:r.querySelector('.wh').value.trim(),amt:+r.querySelector('.a').value||0,remarks:r.querySelector('.rm').value.trim(),done:!!old.done}}).filter(x=>x.item||x.who||x.amt||x.remarks)}
+function drawNek(){$('#nekEd').innerHTML=NEK.map(nekRow).join('');nekTot()}
+function nekTot(){const t=readNek();$('#nekTot').textContent=t.length?`${t.length} · ${rupee(nekTotal(t))}`:''}
+function addNek(item='',who=''){NEK=readNek();NEK.push({id:Store.newId(),item,who,amt:0,remarks:'',done:false});drawNek();const rows=$('#nekEd').querySelectorAll('.r');rows[rows.length-1]?.querySelector(item?'.a':'.it')?.focus()}
 
 function render(){
  const T=today(),all=sorted(),edit=Store.canEdit();
  const ev=all.filter(e=>F==='all'||(F==='today'?e.date===T:F==='upcoming'?e.date>=T&&(e.status||'planned')==='planned':F==='done'?e.status==='done':true));
  const days={};ev.forEach(e=>(days[e.date]||=[]).push(e));
- $('#count').textContent=all.length?`${all.length} events · ${all.filter(e=>e.status==='done').length} done`:'';
+ $('#count').textContent=all.length?`${all.length} ${all.length===1?'event':'events'} · ${all.filter(e=>e.status==='done').length} done`:'';
  const nx=all.find(e=>key(e)>=T&&(e.status||'planned')==='planned');
  $('#next').textContent=nx?`Next: ${nx.title} · ${dLong(nx.date)}${nx.time?' · '+t12(nx.time):''}`:'Build the timeline of events';
  chips($('#filters'),[['all','All'],['today','Today'],['upcoming','Coming up'],['done','Done']],F);
@@ -98,6 +134,7 @@ function render(){
     <div>${st!=='planned'?`<span class="pill ${st==='done'?'y':st==='cancelled'?'':'n'}">${STATUS.find(s=>s[0]===st)[1]}</span>`:''}${e.dress?`<span class="pill w">Dress: ${esc(e.dress)}</span>`:''}${e.private?'<span class="pill">Family only</span>':''}</div>
     ${(e.duties||[]).length?`<ul class="duties">${e.duties.map(x=>`<li><i class="bi bi-person-check text-mute"></i> ${esc(x.job)}${x.who?` — <b class="d-inline fs-6">${esc(x.who)}</b>`:''}</li>`).join('')}</ul>`:''}
     ${e.notes?`<div class="small mt-1" style="white-space:pre-line">${esc(e.notes)}</div>`:''}
+    ${edit&&(e.nek||[]).length?nekCard(e):''}
     ${edit?`<div class="ebar">
       <button type="button" class="btn ${st==='done'?'btn-success':'btn-primary'}" data-a="done" data-id="${esc(e.id)}"><i class="bi bi-check2"></i>${st==='done'?'Done':'Mark done'}</button>
       <button type="button" class="btn btn-light border" data-a="edit" data-id="${esc(e.id)}"><i class="bi bi-pencil"></i>Edit</button>
@@ -110,11 +147,19 @@ function open(id){if(!Store.canEdit())return;cur=id;const e=(S.events||[]).find(
  $('#dt').textContent=id?'Edit event':'New event';
  $('#eTitle').value=e.title||'';$('#eDate').value=e.date||'';$('#eTime').value=e.time||'';$('#eEnd').value=e.end||'';$('#eDress').value=e.dress||'';
  $('#eVenue').value=e.venue||'';$('#eDuties').value=dutiesText(e.duties);$('#eNotes').value=e.notes||'';$('#ePriv').checked=!!e.private;
- seg($('#eStatus'),STATUS,e.status||'planned');$('#del').style.visibility=id?'visible':'hidden';dlg.open()}
+ seg($('#eStatus'),STATUS,e.status||'planned');
+ NEK=structuredClone(e.nek||[]);drawNek();$('#rel').innerHTML=REL.map(r=>`<option value="${r}">`).join('');
+ $('#nekSug').innerHTML=SUG.map(([i,w])=>`<button class="chip" type="button" data-sug="${esc(i)}|${esc(w)}" style="min-height:32px;font-size:13px">+ ${esc(i)} · ${esc(w)}</button>`).join('');$('#del').style.visibility=id?'visible':'hidden';dlg.open()}
 const commit=()=>{Store.set('schedule',S);render()};
 const find=id=>(S.events||[]).find(x=>x.id===id);
 
 $('#new').addEventListener('click',()=>open(null));
+$('#nekAdd').addEventListener('click',()=>addNek());
+$('#nekEd').addEventListener('input',nekTot);
+$('#nekEd').addEventListener('click',e=>{const x=e.target.closest('[data-rmn]');if(!x)return;NEK=readNek();x.closest('.r').remove();NEK=readNek();nekTot()});
+$('#nekSug').addEventListener('click',e=>{const c=e.target.closest('[data-sug]');if(!c)return;const [i,w]=c.dataset.sug.split('|');addNek(i,w)});
+document.addEventListener('change',e=>{const c=e.target.closest('[data-nk]');if(!c||!Store.canEdit())return;const [eid,nid]=c.dataset.nk.split('|');
+ const ev=(S.events||[]).find(x=>x.id===eid),n=(ev?.nek||[]).find(x=>x.id===nid);if(n){n.done=c.checked;commit()}});
 document.addEventListener('click',e=>{
  const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
  const b=e.target.closest('[data-a]');if(!b||!Store.canEdit())return;const ev=find(b.dataset.id);if(!ev)return;const a=b.dataset.a;
@@ -125,7 +170,7 @@ document.addEventListener('click',e=>{
  else{ev.status=(ev.status===a?'planned':a);commit()}});
 $('#frm').addEventListener('submit',e=>{e.preventDefault();
  const v={title:$('#eTitle').value.trim(),date:$('#eDate').value,time:$('#eTime').value,end:$('#eEnd').value,dress:$('#eDress').value.trim(),venue:$('#eVenue').value.trim(),
-  status:$('#eStatus').dataset.val,duties:parseDuties($('#eDuties').value),notes:$('#eNotes').value.trim(),private:$('#ePriv').checked};
+  status:$('#eStatus').dataset.val,duties:parseDuties($('#eDuties').value),nek:readNek(),notes:$('#eNotes').value.trim(),private:$('#ePriv').checked};
  if(!v.title||!v.date)return;S.events||=[];
  if(cur)Object.assign(find(cur),v);else S.events.push({id:Store.newId(),...v});
  dlg.close();commit()});
