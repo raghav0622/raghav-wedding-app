@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Print · Mehak &amp; Raghav</title>
+<title>Print · Raghav &amp; Mehak</title>
 <script>document.documentElement.dataset.bsTheme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<meta name="apple-mobile-web-app-title" content="R&amp;M Wedding">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -53,7 +53,7 @@ const evs=()=>(Store.get('schedule').events||[]).filter(e=>e.status!=='cancelled
 const tbl=(head,rows)=>`<table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c??'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 function render(){
  chips($('#kinds'),KINDS,K,'k');let h='';
- if(K==='programme')h=`<div class="card2"><p style="margin:0;color:#c8155c;font:400 16px 'Rozha One',serif">#RAGHAVKIMEHAK</p><h2 style="font-size:34px">Er. Mehak &amp; Er. Raghav</h2><p class="sub">With joy, we invite you</p>
+ if(K==='programme')h=`<div class="card2"><p style="margin:0;color:#c8155c;font:400 16px 'Rozha One',serif">#RAGHAVKIMEHAK</p><h2 style="font-size:34px">Er. Raghav &amp; Er. Mehak</h2><p class="sub">With joy, we invite you</p>
   ${evs().filter(e=>!e.private).map(e=>`<div class="ev"><b>${esc(e.title)}</b><div>${dLong(e.date)}${e.time?' · '+t12(e.time):''}</div><div class="sub" style="margin:0">${esc(e.venue||'')}</div>${e.dress?`<div class="sub" style="margin:0">Dress: ${esc(e.dress)}</div>`:''}</div>`).join('')}
   <p class="sub" style="margin-top:12px">Programme &amp; maps: ${esc(location.host)}/guest</p></div>`;
  else if(K==='duties')h=evs().map(e=>`<div class="pg"><h2>${esc(e.title)}</h2><p class="sub">${dLong(e.date)}${e.time?' · '+t12(e.time):''}${e.end?' to '+t12(e.end):''} · ${esc(e.venue||'')}</p>

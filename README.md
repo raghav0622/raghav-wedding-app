@@ -1,6 +1,6 @@
 # #RAGHAVKIMEHAK — wedding planner
 
-Simple, mobile-first planner for Er. Mehak & Er. Raghav's wedding (9–12 Dec 2026).
+Simple, mobile-first planner for Er. Raghav & Er. Mehak's wedding (9–12 Dec 2026).
 Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 
 ## Pages

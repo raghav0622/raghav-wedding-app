@@ -363,3 +363,35 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .ds-switch button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;font-weight:700;font-size:14px;color:#f3dbe7;transition:background .3s var(--glide,ease),color .3s,transform .2s}
 .ds-switch button.on{background:var(--mari-2,#ffc94a);color:#2a0f22;box-shadow:0 4px 12px #0003}
 .ds-switch button:active{transform:scale(.95)}
+
+/* signed-in user chip */
+.user-chip{display:inline-flex;align-items:center;gap:8px;min-width:0;padding:3px 10px 3px 3px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff26;color:#fff;max-width:46vw}
+.user-chip .av{width:30px;height:30px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,var(--mari-2,#ffc94a),#f08a4b);color:#2a0f22;font:700 14px Mukta,sans-serif}
+.user-chip .av img{width:100%;height:100%;object-fit:cover}
+.user-chip .nm{display:flex;flex-direction:column;line-height:1.05;font-weight:700;font-size:13px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-chip small{font-weight:600;font-size:10.5px;letter-spacing:.02em;opacity:.85}
+.user-chip small.s{color:#ffd86b}.user-chip small.g{color:#bfe3ff}.user-chip small.b{color:#ffc2dc}.user-chip small.v{color:#d9b8ca}
+@media (max-width:420px){.user-chip .nm small{display:none}.user-chip{padding-right:8px}.app-nav #syncMsg{display:none}}
+@media (max-width:360px){.user-chip .nm{display:none}.user-chip{padding:3px}}
+
+/* full-screen loader between pages */
+.route-ov{position:fixed;inset:0;z-index:1900;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#4a1638,#2a0f22 70%);opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s linear .22s}
+.route-ov.show{opacity:1;visibility:visible;transition:opacity .18s ease}
+.route-ov.instant{transition:none!important}
+.ro-card{display:flex;flex-direction:column;align-items:center;gap:14px;transform:scale(.96);transition:transform .3s var(--spring,ease)}
+.route-ov.show .ro-card{transform:none}
+.ro-ring{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;position:relative;color:#ffcd4b;font:400 26px "Rozha One",serif}
+.ro-ring::before{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid #ffcd4b33;border-top-color:#ffcd4b;animation:ro-spin .9s linear infinite}
+.ro-tag{color:#f3c7da;font:400 15px "Rozha One",serif;letter-spacing:.06em}
+.ro-dots{display:flex;gap:6px}.ro-dots i{width:7px;height:7px;border-radius:50%;background:#ffcd4b;animation:ro-dot 1s ease-in-out infinite}
+.ro-dots i:nth-child(2){animation-delay:.15s}.ro-dots i:nth-child(3){animation-delay:.3s}
+@keyframes ro-spin{to{transform:rotate(360deg)}}
+@keyframes ro-dot{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+.is-app #install,.is-app .install-card{display:none!important}
+@media (prefers-reduced-motion:reduce){.route-ov{display:none}}
+@media (max-width:575.98px){
+  .app-nav #auth{padding:0;width:38px;min-width:38px;min-height:38px;justify-content:center;border-radius:50%}
+  .app-nav #auth span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .app-nav .navbar-brand{font-size:17px}
+  .user-chip{max-width:34vw}
+}

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Rooms · Mehak &amp; Raghav</title>
+<title>Rooms · Raghav &amp; Mehak</title>
 <script>document.documentElement.dataset.bsTheme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<meta name="apple-mobile-web-app-title" content="R&amp;M Wedding">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -210,7 +210,7 @@ function open(key){
  seg($('#fStat'),STATS,a.status||'reserved');$('#clr').style.visibility=S.rooms[key]?'visible':'hidden';check();dlg.open()}
 const guests=()=>$('#fGuests').value.split('\n').map(s=>s.trim()).filter(Boolean);
 function shareLink(key){const a=S.rooms[key];if(!a)return '#';const v=venue(),[,rid]=splitKey(key),r=v.rooms.find(x=>x.id===rid);
- const txt=`Namaste ${a.party||''}!\nYour stay for Mehak & Raghav's wedding:\n${roomLabel(r)} at ${v.name}${v.address?', '+v.address:''}\n${a.inD?dl(a.inD)+' → '+dl(a.outD):''}${locOf(v)?'\nMap: '+locHref(locOf(v)):''}`;
+ const txt=`Namaste ${a.party||''}!\nYour stay for Raghav & Mehak's wedding:\n${roomLabel(r)} at ${v.name}${v.address?', '+v.address:''}\n${a.inD?dl(a.inD)+' → '+dl(a.outD):''}${locOf(v)?'\nMap: '+locHref(locOf(v)):''}`;
  let d=String(a.phone||'').replace(/[^\d]/g,'');if(d.length===10)d='91'+d;return `https://wa.me/${d}?text=${encodeURIComponent(txt)}`}
 function check(){const n=guests().length||(+$('#fCount').value||0),c=+$('#fCap').value||0,w=[];
  if(c&&n>c)w.push(`${n} guests for ${c} places — add extra mattresses or move someone.`);

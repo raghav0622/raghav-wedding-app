@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Contacts · Mehak &amp; Raghav</title>
+<title>Contacts · Raghav &amp; Mehak</title>
 <script>document.documentElement.dataset.bsTheme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<meta name="apple-mobile-web-app-title" content="R&amp;M Wedding">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -56,7 +56,7 @@ import { undoMark } from '/assets/shell.js';
 import { $, esc, chips, modal, phoneBtns, digits, download, qParam } from '/assets/ui.js';
 let C=Store.get('contacts'), F='all', Q=qParam(), cur=null;$('#q').value=Q;
 const dlg=modal($('#ov'));
-function vcf(c){download(c.name.replace(/[^\w ]+/g,'').trim()+'.vcf',['BEGIN:VCARD','VERSION:3.0',`FN:${c.name}`,`N:;${c.name};;;`,c.role?`TITLE:${c.role}`:'',`TEL;TYPE=CELL:${digits(c.phone)}`,`NOTE:Wedding (Mehak & Raghav)${c.notes?' - '+c.notes:''}`,'END:VCARD'].filter(Boolean).join('\r\n'),'text/vcard')}
+function vcf(c){download(c.name.replace(/[^\w ]+/g,'').trim()+'.vcf',['BEGIN:VCARD','VERSION:3.0',`FN:${c.name}`,`N:;${c.name};;;`,c.role?`TITLE:${c.role}`:'',`TEL;TYPE=CELL:${digits(c.phone)}`,`NOTE:Wedding (Raghav & Mehak)${c.notes?' - '+c.notes:''}`,'END:VCARD'].filter(Boolean).join('\r\n'),'text/vcard')}
 function render(){
  const items=(C.items||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
  const roles=[...new Set(items.map(i=>i.role).filter(Boolean))].sort();

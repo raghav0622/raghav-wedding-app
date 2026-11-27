@@ -26,6 +26,9 @@ const here = location.pathname.replace(/\.html$/, '').replace(/\/index$/, '/') |
 const visible = () => PAGES.filter(p => !p.admin || Store.canEdit());
 const NP = () => window.NProgress;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// opened from the home-screen app (not a browser tab): never offer to install
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if (standalone) document.documentElement.classList.add('is-app');
 
 // ---------- loaders: shimmer placeholders + top bar until the first data arrives ----------
 // On later page switches this phone already has the data, so the page shows at once and syncs quietly.
@@ -47,6 +50,7 @@ nav.innerHTML = `<div class="container-fluid px-3 gap-2 flex-nowrap">
     <span class="sync-dot off" id="dot"></span><span class="sync-msg" id="syncMsg" aria-live="polite"></span>
     <button class="btn btn-gold btn-sm" id="retry" type="button" hidden>Retry</button>
     <button class="btn btn-outline-light btn-nav d-none d-lg-inline-flex" id="install" type="button" hidden><i class="bi bi-download"></i>Install</button>
+    <span class="user-chip" id="who" hidden></span>
     <button class="btn btn-outline-light btn-nav" id="auth" type="button"><i class="bi bi-google"></i><span>Sign in</span></button>
   </div></div>`;
 document.body.prepend(nav);
@@ -60,7 +64,7 @@ try {
     splash = document.createElement('div'); splash.id = 'splash'; splash.setAttribute('aria-hidden', 'true');
     splash.innerHTML = PHOTOS.map(p => `<div class="ph" style="background-image:url('${p}')"></div>`).join('') +
       '<div class="stack"><div class="card-ph">' + PHOTOS.map(p => `<img src="${p.replace('.jpg', '-1080.jpg')}" alt="" decoding="async">`).join('') + '</div>' +
-      '<div class="txt"><div class="tag">#RAGHAVKIMEHAK</div><h1>Mehak &amp; Raghav</h1><div class="when">9 – 12 December 2026 · Sri Ganganagar</div><div class="bar"><i></i></div></div></div>';
+      '<div class="txt"><div class="tag">#RAGHAVKIMEHAK</div><h1>Raghav &amp; Mehak</h1><div class="when">9 – 12 December 2026 · Sri Ganganagar</div><div class="bar"><i></i></div></div></div>';
     document.body.prepend(splash);
     const ph = [...splash.querySelectorAll('.ph')], fr = [...splash.querySelectorAll('.card-ph img')];
     let k = Math.floor(Math.random() * ph.length);
@@ -98,8 +102,8 @@ function drawLinks() {
     `<button type="button" class="${inMore ? 'active' : ''}" data-bs-toggle="offcanvas" data-bs-target="#more" aria-controls="more"><i class="bi bi-grid${inMore ? '-fill' : ''}"></i><span>More</span></button>`;
   sheet.innerHTML = `<div class="grab"></div><div class="offcanvas-body pt-2"><div class="more-grid">${visible().filter(p => !p.tab).map(p =>
     `<a href="${p.href}" class="${p.href === here ? 'active' : ''}"><i class="bi bi-${p.icon}"></i>${p.label}</a>`).join('')}</div>
-    ${installEvt ? '<button class="btn btn-primary w-100 mt-3" type="button" id="install2"><i class="bi bi-download"></i>Install as app</button>' : ''}
-    <p class="text-center text-mute small mt-3 mb-0">iPhone: Share <i class="bi bi-box-arrow-up"></i> → Add to Home Screen to install.</p></div>`;
+    ${!standalone && installEvt ? '<button class="btn btn-primary w-100 mt-3" type="button" id="install2"><i class="bi bi-download"></i>Install as app</button>' : ''}
+    ${standalone ? '' : '<p class="text-center text-mute small mt-3 mb-0">iPhone: Share <i class="bi bi-box-arrow-up"></i> → Add to Home Screen to install.</p>'}</div>`;
   const i2 = sheet.querySelector('#install2'); if (i2) i2.onclick = install;
 }
 
@@ -181,7 +185,8 @@ function status() {
   document.body.classList.toggle('viewonly', !edit);
   document.body.classList.toggle('can-edit', edit);
   $('#auth').hidden = !cloud;   // also hidden while loading
-  $('#auth').querySelector('span').textContent = u ? 'Sign out' : 'Sign in';
+  $('#auth').querySelector('span').textContent = u ? 'Sign out' : 'Sign in'; $('#auth').setAttribute('aria-label', u ? 'Sign out' : 'Sign in with Google'); $('#auth').title = u ? 'Sign out' : 'Sign in';
+  drawWho(u, edit);
   $('#auth').querySelector('i').className = u ? 'bi bi-box-arrow-right' : 'bi bi-google';
   $('#retry').hidden = !(cloud && u && Store.state() === 'error');
   drawLinks();
@@ -218,6 +223,7 @@ $('#auth').addEventListener('click', async () => {
   const out = !!Store.user();
   try {
     if (out) {
+      try { sessionStorage.removeItem('mr-hi'); } catch (e) {}
       await Store.signOut();
       // hard refresh so nothing from the admin session stays on screen
       try { sessionStorage.setItem('mr-splash', '1'); } catch (e) {}
@@ -237,11 +243,10 @@ async function install() {
   installEvt.prompt(); const c = await installEvt.userChoice; installEvt = null; $('#install').hidden = true; drawLinks();
   if (c && c.outcome === 'accepted') { try { localStorage.setItem('mr-install', 'done'); } catch (e) {} hideInstallCard(); }
 }
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#install').hidden = false; drawLinks(); if (icard) drawInstallCard(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (standalone) return; installEvt = e; $('#install').hidden = false; drawLinks(); if (icard) drawInstallCard(); });
 addEventListener('appinstalled', () => { try { localStorage.setItem('mr-install', 'done'); } catch (e) {} hideInstallCard(); });
 
 // ---------- "Install the app" card on a first visit ----------
-const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const UA = navigator.userAgent;
 const iOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const inApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|wv\)/.test(UA);
@@ -404,3 +409,44 @@ if (!getSide()) {
 }
 status();
 Store.init();
+
+// ---------- who is signed in (chip in the top bar) ----------
+function drawWho(u, edit) {
+  const el = $('#who'); if (!el) return;
+  if (!u) { el.hidden = true; el.innerHTML = ''; return; }
+  const name = (u.displayName || u.email || '').split(/[ @]/)[0];
+  const side = adminSide(u.email);
+  const role = !edit ? 'Viewer' : side === '' ? 'Super admin' : side === 'bride' ? "Bride's side" : "Groom's side";
+  const cls = !edit ? 'v' : side === '' ? 's' : side === 'bride' ? 'b' : 'g';
+  const av = u.photoURL ? `<img src="${u.photoURL.replace(/"/g, '')}" alt="" referrerpolicy="no-referrer">` : `<b>${(name[0] || '?').toUpperCase()}</b>`;
+  const html = `<span class="av">${av}</span><span class="nm">${name.replace(/[<>&"]/g, '')}<small class="${cls}">${role}</small></span>`;
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.hidden = false; el.title = `${u.email} · ${role}`;
+}
+
+// ---------- full-screen loader while switching pages ----------
+const rov = document.createElement('div'); rov.className = 'route-ov'; rov.setAttribute('aria-hidden', 'true');
+rov.innerHTML = '<div class="ro-card"><div class="ro-ring"><span>R&amp;M</span></div><div class="ro-tag">#RAGHAVKIMEHAK</div><div class="ro-dots"><i></i><i></i><i></i></div></div>';
+document.body.appendChild(rov);
+let navFlag = false; try { navFlag = sessionStorage.getItem('mr-nav') === '1'; sessionStorage.removeItem('mr-nav'); } catch (e) {}
+if (navFlag && !reduce) {                       // arriving from another page: start covered, then reveal
+  rov.classList.add('show', 'instant');
+  const reveal = () => { rov.classList.remove('instant'); requestAnimationFrame(() => rov.classList.remove('show')); };
+  (warm || Store.loaded()) ? setTimeout(reveal, 180) : (Store.on('loaded', reveal), setTimeout(reveal, 3000));
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href]'); if (!a || e.defaultPrevented || a.target === '_blank' || a.hasAttribute('download') || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const u = new URL(a.href, location.href);
+  if (u.origin !== location.origin || (u.pathname === location.pathname && u.search === location.search)) return;
+  try { sessionStorage.setItem('mr-nav', '1'); } catch (err) {}
+  if (!reduce) rov.classList.add('show');
+});
+addEventListener('pageshow', e => { if (e.persisted) rov.classList.remove('show', 'instant'); });
+
+// ---------- a small notice for every change you make ----------
+Store.on('action', text => { if (!text) return; notice('✓ ' + text.charAt(0).toUpperCase() + text.slice(1), null, 3000); });
+Store.on('status', () => {
+  const u = Store.user(); if (!u || Store.mode !== 'cloud' || !Store.ready()) return;
+  try { if (sessionStorage.getItem('mr-hi') === u.email) return; sessionStorage.setItem('mr-hi', u.email); } catch (e) { return; }
+  notice(`Signed in as ${(u.displayName || u.email)}${Store.canEdit() ? '' : ' — view only'}`, null, 3000);
+});
