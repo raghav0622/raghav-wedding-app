@@ -56,7 +56,7 @@
 </main>
 <script type="module">
 import { Store } from '/assets/store.js';
-import { $, esc, dd, t12, mapLink, today, sideOk, sideBadge, askSide, getSide } from '/assets/ui.js';
+import { $, esc, dd, t12, locBtn, today, sideOk, sideBadge, askSide, getSide } from '/assets/ui.js';
 const ph=[...document.querySelectorAll('.bgphoto')],fr=[...document.querySelectorAll('.frames img')];let k=0;
 const showP=on=>{ph[k].classList.toggle('on',on);fr[k]?.classList.toggle('on',on)};
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{showP(false);k=(k+1)%ph.length;showP(true)},6000);
@@ -66,7 +66,7 @@ function render(){const T=today();
  if(!ev.length&&!Store.loaded())return;
  $('#evs').innerHTML=ev.length?ev.map(e=>`<div class="card evc ${e.date<T?'past':''}"><div class="d"><b>${dd(e.date).getDate()}</b><span class="small text-mute">${dd(e.date).toLocaleDateString('en-IN',{month:'short',weekday:'short'})}</span></div>
   <div class="flex-grow-1"><div class="t">${esc(e.title)}</div><div class="text-mute">${e.time?t12(e.time)+' · ':''}${esc(e.venue||'')}${e.status==='postponed'?' · postponed':''}</div>${e.dress?`<span class="pill w mt-1">Dress: ${esc(e.dress)}</span>`:''}</div>
-  ${e.venue?`<a class="btn btn-light border text-nowrap" href="${esc(mapLink(e.venue))}" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill" style="color:var(--rani)"></i>Map</a>`:''}</div>`).join(''):'<p class="empty">Programme coming soon.</p>'}
+  ${locBtn(e.loc,'btn btn-light border')}</div>`).join(''):'<p class="empty">Programme coming soon.</p>'}
 $('#copy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(location.href);b.innerHTML='<i class="bi bi-check2"></i>Link copied'}catch(x){b.textContent=location.href}});
 setTimeout(()=>document.body.classList.add('entered'),1100);
 Store.on('change',render);Store.on('loaded',render);addEventListener('sidechange',render);render();Store.init();

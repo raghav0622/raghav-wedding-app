@@ -133,7 +133,8 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import { undoMark, ask } from '/assets/shell.js';
-import { $, esc, seg, stats, modal, mapLink, dShort } from '/assets/ui.js';
+import { $, esc, seg, stats, modal, locBtn, locHref, pickLocation, dShort } from '/assets/ui.js';
+const locOf=v=>(S.locs||{})[v.id]||'';
 import { AS, venuesOf, keyOf, splitKey, roomLabel, bedsSum, capOf, daysOf, keysOf, slug } from '/assets/venues.js';
 const STATS=[['reserved','Reserved'],['in','Checked in'],['out','Checked out']];
 const STLBL={reserved:'Reserved',in:'Checked in',out:'Checked out'};
@@ -173,7 +174,7 @@ function render(){
   `<button class="vbtn add" type="button" id="addV"><i class="bi bi-plus-circle"></i>Add venue</button>`;
  $('#vhead').innerHTML=`<div class="d-flex flex-wrap gap-2 align-items-start justify-content-between"><div><h2>${esc(v.name)}</h2>
    <div class="text-mute">${v.address?esc(v.address)+' · ':''}booked ${v.from?dShort(v.from)+' → '+dShort(v.to):'—'} · ${v.rooms.length} rooms</div></div>
-   <div class="d-flex gap-2">${v.address?`<a class="btn btn-light border btn-sm" href="${esc(mapLink(v.name+' '+v.address))}" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill" style="color:var(--rani)"></i>Map</a>`:''}${v.builtin?'':`<button class="btn btn-light border btn-sm" type="button" id="editV"><i class="bi bi-pencil"></i>Edit venue</button>`}</div></div>`;
+   <div class="d-flex gap-2">${locBtn(locOf(v))}<button class="btn btn-light border btn-sm" type="button" id="setLoc"><i class="bi bi-pin-map"></i>${locOf(v)?'Change location':'Set location'}</button>${v.builtin?'':`<button class="btn btn-light border btn-sm" type="button" id="editV"><i class="bi bi-pencil"></i>Edit venue</button>`}</div></div>`;
  const days=daysOf(v),nights=days.slice(0,-1);if(F.night!=='all'&&!nights.includes(F.night))F.night='all';
  $('#nights').innerHTML=['all',...nights].map(n=>`<button class="chip${F.night===n?' active':''}" type="button" data-n="${n}">${n==='all'?'All nights':'Night of '+dl(n)}</button>`).join('');
  if(v.builtin){
@@ -209,7 +210,7 @@ function open(key){
  seg($('#fStat'),STATS,a.status||'reserved');$('#clr').style.visibility=S.rooms[key]?'visible':'hidden';check();dlg.open()}
 const guests=()=>$('#fGuests').value.split('\n').map(s=>s.trim()).filter(Boolean);
 function shareLink(key){const a=S.rooms[key];if(!a)return '#';const v=venue(),[,rid]=splitKey(key),r=v.rooms.find(x=>x.id===rid);
- const txt=`Namaste ${a.party||''}!\nYour stay for Mehak & Raghav's wedding:\n${roomLabel(r)} at ${v.name}${v.address?', '+v.address:''}\n${a.inD?dl(a.inD)+' → '+dl(a.outD):''}\nMap: ${mapLink(v.name+' '+(v.address||''))}`;
+ const txt=`Namaste ${a.party||''}!\nYour stay for Mehak & Raghav's wedding:\n${roomLabel(r)} at ${v.name}${v.address?', '+v.address:''}\n${a.inD?dl(a.inD)+' → '+dl(a.outD):''}${locOf(v)?'\nMap: '+locHref(locOf(v)):''}`;
  let d=String(a.phone||'').replace(/[^\d]/g,'');if(d.length===10)d='91'+d;return `https://wa.me/${d}?text=${encodeURIComponent(txt)}`}
 function check(){const n=guests().length||(+$('#fCount').value||0),c=+$('#fCap').value||0,w=[];
  if(c&&n>c)w.push(`${n} guests for ${c} places — add extra mattresses or move someone.`);
@@ -246,6 +247,7 @@ $('#vDel').addEventListener('click',()=>{const v=(S.venues||[]).find(x=>x.id===e
 document.addEventListener('click',e=>{
  const vb=e.target.closest('[data-v]');if(vb){V=vb.dataset.v;F.night='all';render();return}
  if(e.target.closest('#addV,#addV2')){openVenue(null);return}
+ if(e.target.closest('#setLoc')){const v=venue();if(!v)return;pickLocation(locOf(v),'Location of '+v.name).then(x=>{if(x===null)return;S.locs||={};if(x)S.locs[v.id]=x;else delete S.locs[v.id];commit()});return}
  if(e.target.closest('#editV,#editV2')){openVenue(venue());return}
  const ck=e.target.closest('[data-ck]');if(ck){const a=S.rooms[ck.dataset.ck];if(a){a.status=ck.dataset.to;a[ck.dataset.to==='in'?'inAt':'outAt']=new Date().toISOString();commit()}return}
  const n=e.target.closest('[data-n]');if(n){F.night=n.dataset.n;render();return}

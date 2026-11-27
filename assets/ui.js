@@ -9,7 +9,87 @@ export const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Num
 export const digits = p => String(p || '').replace(/[^\d+]/g, '');
 export const waNum = p => { let d = digits(p).replace(/^\+/, ''); if (d.length === 10) d = '91' + d; if (d.length === 11 && d[0] === '0') d = '91' + d.slice(1); return d; };
 export const waLink = (phone, text) => `https://wa.me/${phone ? waNum(phone) : ''}${text ? '?text=' + encodeURIComponent(text) : ''}`;
-export const mapLink = place => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+// ---------- locations: only an exact spot (from "Use my location") or a map link someone pasted ----------
+// Never a Google search on a venue name, which can open the wrong place.
+// Stored as "lat,lng" or an https link (e.g. https://maps.app.goo.gl/…).
+const LATLNG = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
+export function cleanLoc(v) {
+  v = String(v || '').trim(); if (!v) return '';
+  const m = v.match(LATLNG); if (m) return `${(+m[1]).toFixed(6)},${(+m[2]).toFixed(6)}`;
+  const u = v.match(/https?:\/\/\S+/); if (u) return u[0];
+  return null;   // not a link or coordinates
+}
+export const locHref = loc => { if (!loc) return ''; if (/^https?:\/\//.test(loc)) return loc; const m = String(loc).match(LATLNG); return m ? `https://www.google.com/maps?q=${m[1]},${m[2]}` : ''; };
+export const locBtn = (loc, cls = 'btn btn-light border btn-sm') => { const h = locHref(loc); return h ? `<a class="${cls} text-nowrap" href="${esc(h)}" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill" style="color:var(--rani)"></i>Map</a>` : ''; };
+// Sheet to set a location: "Use my location" (GPS) or paste a map link / coordinates. Resolves to the new value, '' to remove, null if cancelled.
+export function pickLocation(current = '', title = 'Location') {
+  return new Promise(res => {
+    let el = document.getElementById('locAsk');
+    if (!el) {
+      el = document.createElement('div'); el.className = 'modal fade'; el.id = 'locAsk'; el.tabIndex = -1; el.setAttribute('aria-labelledby', 'locT');
+      el.innerHTML = `<div class="modal-dialog modal-dialog-centered sheet"><form class="modal-content" autocomplete="off">
+        <div class="modal-header"><h2 class="modal-title" id="locT"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <div class="modal-body">
+          <button class="btn btn-primary w-100 mb-2" type="button" id="locGps"><i class="bi bi-crosshair"></i>Use my location</button>
+          <p class="small text-mute mb-3">Stand at the venue and tap this — it saves the exact spot.</p>
+          <label class="form-label" for="locIn">Or paste a Google Maps link / coordinates</label>
+          <input id="locIn" class="form-control" inputmode="url" placeholder="https://maps.app.goo.gl/…  or  29.9038, 73.8772">
+          <p class="small text-mute mt-1 mb-0">In Google Maps: open the place → Share → Copy link.</p>
+          <p class="small mt-2 mb-0" id="locMsg" aria-live="polite"></p>
+        </div>
+        <div class="modal-footer justify-content-between"><button class="btn btn-outline-danger" type="button" id="locDel">Remove</button>
+          <div class="d-flex gap-2"><button class="btn btn-light border" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></div>
+      </form></div>`;
+      document.body.appendChild(el);
+    }
+    const inp = el.querySelector('#locIn'), msg = el.querySelector('#locMsg'), gps = el.querySelector('#locGps');
+    el.querySelector('#locT').textContent = title; inp.value = current || ''; msg.textContent = ''; el.querySelector('#locDel').hidden = !current;
+    let done = false; const finish = v => { if (done) return; done = true; m && m.hide(); res(v); };
+    gps.onclick = () => {
+      if (!navigator.geolocation) { msg.textContent = 'This phone cannot share its location here — paste a map link instead.'; return; }
+      gps.disabled = true; msg.textContent = 'Finding where you are…';
+      navigator.geolocation.getCurrentPosition(p => {
+        gps.disabled = false; inp.value = `${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`;
+        msg.textContent = `Got it (accurate to about ${Math.round(p.coords.accuracy)} m). Tap Save.`;
+      }, e => { gps.disabled = false; msg.textContent = e.code === 1 ? 'Location permission was refused. Allow it in the browser settings, or paste a map link.' : 'Could not get your location — try again outdoors, or paste a map link.'; },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    };
+    el.querySelector('form').onsubmit = e => { e.preventDefault(); const v = cleanLoc(inp.value); if (v === null) { msg.textContent = 'That is not a map link or coordinates. Use the button above, or paste a link from Google Maps.'; return; } finish(v); };
+    el.querySelector('#locDel').onclick = () => finish('');
+    el.addEventListener('hidden.bs.modal', () => finish(null), { once: true });
+    const m = window.bootstrap && window.bootstrap.Modal.getOrCreateInstance(el);
+    if (m) m.show(); else { const v = prompt('Paste a Google Maps link or coordinates', current); finish(v === null ? null : cleanLoc(v) ?? current); }
+  });
+}
+
+// Same thing inside a form: an input + "Use my location" button. Returns { get(), set(v) }; get() is null if invalid.
+export function locInput(box, value = '') {
+  box.innerHTML = `<div class="input-group"><input class="form-control" inputmode="url" placeholder="Paste Google Maps link or coordinates" aria-label="Location link or coordinates">
+    <button class="btn btn-outline-primary" type="button"><i class="bi bi-crosshair"></i><span class="d-none d-sm-inline">Use my location</span><span class="d-sm-none">Here</span></button></div>
+    <div class="small text-mute mt-1" aria-live="polite">Tap “Use my location” at the venue, or in Google Maps: Share → Copy link.</div>`;
+  const inp = box.querySelector('input'), btn = box.querySelector('button'), msg = box.querySelector('div.small');
+  inp.value = value || '';
+  btn.onclick = () => {
+    if (!navigator.geolocation) { msg.textContent = 'This phone cannot share its location here — paste a map link instead.'; return; }
+    btn.disabled = true; msg.textContent = 'Finding where you are…';
+    navigator.geolocation.getCurrentPosition(p => { btn.disabled = false; inp.value = `${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`; msg.textContent = `Location set (accurate to about ${Math.round(p.coords.accuracy)} m).`; },
+      e => { btn.disabled = false; msg.textContent = e.code === 1 ? 'Location permission was refused — allow it in browser settings, or paste a map link.' : 'Could not get your location — paste a map link instead.'; },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  };
+  return {
+    get() { const v = cleanLoc(inp.value); if (v === null) { msg.textContent = 'That is not a map link or coordinates.'; msg.classList.add('text-danger'); inp.focus(); } else msg.classList.remove('text-danger'); return v; },
+    set(v) { inp.value = v || ''; },
+  };
+}
+
+// ---------- time picker in AM / PM (the phone's own clock can show 24-hour) ----------
+export function timeSelect(sel, value = '') {
+  const opts = [['', '—']];
+  for (let mins = 0; mins < 24 * 60; mins += 15) { const v = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`; opts.push([v, t12(v)]); }
+  if (value && !opts.some(o => o[0] === value)) { opts.push([value, t12(value)]); opts.sort((a, b) => a[0].localeCompare(b[0])); }
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  sel.value = value || '';
+}
 const NAMES = { 'mehakmitruka@gmail.com': 'Mehak', 'iamraghavgoyal@gmail.com': 'Raghav', 'nandinigoyal000@gmail.com': 'Nandini', 'cgoyal200@gmail.com': 'C. Goyal' };
 export const nameOf = email => { if (NAMES[email]) return NAMES[email]; const n = String(email || '').split('@')[0].replace(/[._\d]+/g, ' ').trim(); return n ? n.replace(/\b\w/g, c => c.toUpperCase()) : email; };
 export const qParam = () => new URLSearchParams(location.search).get('q') || '';

@@ -4,6 +4,7 @@ import { venuesOf, splitKey, roomLabel } from './venues.js';
 
 const q = s => `“${String(s || '').trim() || '—'}”`;
 const rs = n => '₹' + Math.round(+n || 0).toLocaleString('en-IN');
+const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const dshort = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
 const byId = list => new Map((list || []).filter(Boolean).map(x => [x.id, x]));
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -55,12 +56,12 @@ function rooms(b, a) {
 function schedule(b, a) {
   const out = [];
   diffList(b.events, a.events, {
-    added: e => out.push(`added function ${q(e.title)} on ${dshort(e.date)}${e.time ? ' at ' + e.time : ''}`),
+    added: e => out.push(`added function ${q(e.title)} on ${dshort(e.date)}${e.time ? ' at ' + t12(e.time) : ''}`),
     removed: e => out.push(`deleted function ${q(e.title)}`),
     changed: (o, e) => {
       if (o.status !== e.status) out.push(e.status === 'done' ? `marked ${q(e.title)} as done` : e.status === 'postponed' ? `postponed ${q(e.title)}` : e.status === 'cancelled' ? `cancelled ${q(e.title)}` : `set ${q(e.title)} back to planned`);
       if (o.title !== e.title) out.push(`renamed ${q(o.title)} to ${q(e.title)}`);
-      const f = changed(o, e, [['date', 'date'], ['time', 'start time'], ['end', 'end time'], ['venue', 'venue'], ['side', 'side (groom/bride)'], ['dress', 'dress code'], ['duties', 'duties'], ['notes', 'notes'], ['private', 'family-only setting'], ['extra', 'extra plates']]);
+      const f = changed(o, e, [['date', 'date'], ['time', 'start time'], ['end', 'end time'], ['venue', 'venue'], ['side', 'side (groom/bride)'], ['dress', 'dress code'], ['duties', 'duties'], ['notes', 'notes'], ['private', 'family-only setting'], ['loc', 'map location'], ['extra', 'extra plates']]);
       if (f.length) out.push(`changed ${list(f)} of ${q(e.title)}`);
       diffList(o.nek, e.nek, {
         added: n => out.push(`added nek ${q(n.item)}${n.who ? ' by ' + n.who : ''}${+n.amt ? ' (' + rs(n.amt) + ')' : ''} to ${q(e.title)}`),
