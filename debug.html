@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnostics · #RAGHAVKIMEHAK</title>
+<style>
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#fff;color:#2a0f22;padding:16px;max-width:760px}
+h1{font-size:22px;margin:0 0 4px}
+p{margin:0 0 14px;color:#6f5566}
+ol{padding-left:0;list-style:none;margin:0}
+li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:6px;padding:10px 0;border-bottom:1px solid #eee}
+li b{display:block}
+li code{display:block;font-size:13px;color:#6f5566;overflow-wrap:anywhere;white-space:pre-wrap}
+.ok{color:#1b8a4b}.bad{color:#c8155c}.wait{color:#999}
+button{font:700 15px system-ui;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#2a0f22;color:#fff;margin:6px 8px 12px 0}
+</style>
+</head>
+<body>
+<h1>Diagnostics</h1>
+<p>Checks each step needed for saving. Take a screenshot of this page and send it.</p>
+<button id="go" type="button">Run checks</button><button id="sin" type="button" hidden>Sign in with Google</button>
+<ol id="out"></ol>
+<script type="module">
+import { firebaseConfig } from '/assets/firebase-config.js';
+const SDK='https://www.gstatic.com/firebasejs/10.14.1/';
+const out=document.getElementById('out');
+function row(title){const li=document.createElement('li');li.innerHTML='<span class="wait">…</span><div><b></b><code></code></div>';li.querySelector('b').textContent=title;out.appendChild(li);
+ return {ok(t){li.firstChild.className='ok';li.firstChild.textContent='✓';li.querySelector('code').textContent=t||''},bad(t){li.firstChild.className='bad';li.firstChild.textContent='✗';li.querySelector('code').textContent=t||''}}}
+const errText=e=>[e&&e.code,e&&e.message].filter(Boolean).join(' — ')||String(e);
+const timeout=(p,ms,what)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error(what+' timed out after '+ms/1000+'s')),ms))]);
+let fb=null;
+
+async function run(){
+ out.textContent='';
+ const r0=row('App version & config');
+ r0.ok(`page: ${location.host} · projectId: ${firebaseConfig.projectId||'(empty)'} · authDomain: ${firebaseConfig.authDomain||'(empty)'}`);
+ const r1=row('Load Firebase SDK');
+ try{
+  const [app,fs,au]=await timeout(Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-firestore.js'),import(SDK+'firebase-auth.js')]),15000,'SDK load');
+  const a=app.getApps().length?app.getApp():app.initializeApp(firebaseConfig);
+  fb={fs,au,db:fs.getFirestore(a),auth:au.getAuth(a)};r1.ok('loaded 10.14.1');
+ }catch(e){r1.bad(errText(e));return}
+ const r2=row('Google sign-in');
+ const u=await new Promise(res=>{const un=fb.au.onAuthStateChanged(fb.auth,x=>{un();res(x)})});
+ if(!u){r2.bad('Not signed in. Tap "Sign in with Google" above, then Run checks again.');document.getElementById('sin').hidden=false;return}
+ r2.ok(`${u.email} · email verified: ${u.emailVerified}`);
+ const {fs,db}=fb;
+ const r3=row('Read config/admins');
+ try{const s=await timeout(fs.getDocFromServer(fs.doc(db,'config','admins')),15000,'read');r3.ok(s.exists()?'extra admins: '+JSON.stringify(s.data().emails):'no extra admins doc yet (fine)')}
+ catch(e){r3.bad(errText(e)+hint(e))}
+ const r4=row('Read planner/rooms');
+ try{const s=await timeout(fs.getDocFromServer(fs.doc(db,'planner','rooms')),15000,'read');r4.ok(s.exists()?`rev ${s.data().rev} · last by ${s.data().updatedBy} at ${s.data().updatedAt}`:'no rooms saved yet')}
+ catch(e){r4.bad(errText(e)+hint(e))}
+ const r5=row('Write test (planner/_diagnostics)');
+ try{await timeout(fs.setDoc(fs.doc(db,'planner','_diagnostics'),{at:new Date().toISOString(),by:u.email}),15000,'write');r5.ok('write allowed — saving should work for this account')}
+ catch(e){r5.bad(errText(e)+hint(e))}
+ const r6=row('Transaction test');
+ try{await timeout(fs.runTransaction(db,async tx=>{const c=await tx.get(fs.doc(db,'planner','_diagnostics'));tx.set(fs.doc(db,'planner','_diagnostics'),{n:((c.exists()&&c.data().n)||0)+1,at:new Date().toISOString(),by:u.email})}),15000,'transaction');r6.ok('transactions work')}
+ catch(e){r6.bad(errText(e)+hint(e))}
+}
+function hint(e){const c=errText(e);
+ if(/permission/i.test(c))return '\n→ Rules: publish firestore.rules in Firebase console, and make sure this email is an admin.';
+ if(/not.?found|does not exist/i.test(c))return '\n→ Firestore database (default) is not created. Firebase console → Firestore Database → Create database.';
+ if(/timed out|unavailable|offline/i.test(c))return '\n→ Could not reach Firestore. Usually the database is not created yet, or the network blocks it.';
+ return ''}
+document.getElementById('go').addEventListener('click',run);
+document.getElementById('sin').addEventListener('click',async()=>{try{await fb.au.signInWithPopup(fb.auth,new fb.au.GoogleAuthProvider());run()}catch(e){alert(errText(e))}});
+run();
+</script>
+</body>
+</html>

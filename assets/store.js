@@ -125,18 +125,20 @@ export const Store = {
     if (this.pending() && this.canEdit()) this.flush();   // changes made offline / before closing
   },
 
-  _remote(s, snap) {
+  _remote(s, snap, force) {
     const e = entry(s);
     if (!snap.exists()) {
       // first ever run: an admin seeds the defaults (e.g. the five functions)
       if (this.canEdit() && e.rev === 0) { e.dirty = true; this.flush(); }
       return;
     }
-    const d = snap.data();
-    if (d.rev === e.rev && !e.dirty) return;              // our own write echoing back
-    if (e.dirty && d.rev === e.rev) return;               // we're about to save on top of it
-    if (e.dirty && d.rev !== e.rev) emit('notice', 'Someone else changed this at the same time — showing their version. Please check your last change.');
-    cache[s] = { data: d.data, rev: d.rev || 0, dirty: false, updatedAt: d.updatedAt, updatedBy: d.updatedBy };
+    const d = snap.data(), r = d.rev || 0;
+    if (!force) {
+      if (r === e.rev || (e.inflight && r === e.inflight)) return;   // our own write echoing back / no change
+      if (r < e.rev) return;                                           // stale
+    }
+    if (e.dirty) emit('notice', 'Someone else changed this at the same time — showing their version. Please check your last change.');
+    cache[s] = { data: d.data, rev: r, dirty: false, updatedAt: d.updatedAt, updatedBy: d.updatedBy };
     writeCache(); emit('change'); emit('status');
   },
 
@@ -151,22 +153,25 @@ export const Store = {
         const e = cache[s]; if (!e?.dirty) continue;
         const ref = fs.doc(db, 'planner', s);
         const sent = e.data;
+        let next = 0;
         const ok = await Promise.race([
           fs.runTransaction(db, async tx => {
             const cur = await tx.get(ref);
             const curRev = cur.exists() ? (cur.data().rev || 0) : 0;
             if (curRev !== e.rev) return false;
-            const now = new Date().toISOString(), by = this.who();
-            tx.set(ref, { data: sent, rev: curRev + 1, updatedAt: now, updatedBy: by });
-            Object.assign(e, { rev: curRev + 1, updatedAt: now, updatedBy: by });
+            next = curRev + 1;
+            e.inflight = next;
+            tx.set(ref, { data: sent, rev: next, updatedAt: new Date().toISOString(), updatedBy: this.who() });
             return true;
           }),
           new Promise((_, rej) => setTimeout(() => rej(new Error('no connection')), 20000)),
-        ]);
-        if (ok) { if (e.data === sent) e.dirty = false; }
-        else {   // someone saved in between: take theirs
+        ]).finally(() => { e.inflight = 0; });
+        if (ok) {
+          e.rev = next; e.updatedAt = new Date().toISOString(); e.updatedBy = this.who();
+          if (e.data === sent) e.dirty = false;
+        } else {   // someone saved in between: take theirs
           const snap = await fs.getDoc(ref);
-          if (snap.exists()) this._remote(s, snap);
+          if (snap.exists()) this._remote(s, snap, true);
         }
       }
       writeCache();
