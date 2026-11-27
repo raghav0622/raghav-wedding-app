@@ -15,7 +15,8 @@ service cloud.firestore {
       return signedIn() && email() in [
         'cgoyal200@gmail.com',
         'nandinigoyal000@gmail.com',
-        'iamraghavgoyal@gmail.com'
+        'iamraghavgoyal@gmail.com',
+        'mehakmitruka@gmail.com'
       ];
     }
     function admin() {

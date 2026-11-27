@@ -20,7 +20,12 @@ export const DATA_SECTIONS = BASE;
 // Everyone else - signed in or not - can only view the public parts.
 // OWNERS are permanent admins (also hard-coded in firestore.rules).
 // More admins are added from the Admins page and stored in Firestore at config/admins.
-export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com'];
+export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com', 'mehakmitruka@gmail.com'];
+// Which side each admin plans for. The super admin can switch between sides; bride-side admins
+// see bride's-side functions; every other admin (incl. ones added later) is groom's side.
+export const SUPER_ADMIN = 'iamraghavgoyal@gmail.com';
+export const BRIDE_ADMINS = ['mehakmitruka@gmail.com'];
+export const adminSide = email => { email = (email || '').toLowerCase(); return email === SUPER_ADMIN ? '' : BRIDE_ADMINS.includes(email) ? 'bride' : 'groom'; };
 // sections only admins can read (must match privateSection() in firestore.rules)
 const ADMIN_ONLY = ['rooms', 'tasks', 'contacts', 'checklists', ...Object.keys(PRIVATE).map(s => s + '__p')];
 // where the records live inside each section with private fields

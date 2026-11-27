@@ -3,8 +3,8 @@
 // Not signed in (or not an admin) = view mode.
 // Add pages to PAGES: `tab` puts it in the phone tab bar, `admin` hides it from view-only people.
 // A page whose <body> has data-admin-only is blocked for view-only people.
-import { Store } from './store.js';
-import { askSide, getSide } from './ui.js';
+import { Store, adminSide } from './store.js';
+import { askSide, getSide, setForcedSide, sideLocked } from './ui.js';
 
 const PAGES = [
   { href: '/', label: 'Home', icon: 'house-heart', tab: 1 },
@@ -154,6 +154,7 @@ const fmt = iso => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month
 let wasSaving = false;
 function status() {
   const cloud = Store.mode === 'cloud', u = Store.user(), edit = Store.canEdit();
+  setForcedSide(cloud && u && edit ? adminSide(u.email) : '');
   document.body.classList.toggle('viewonly', !edit);
   document.body.classList.toggle('can-edit', edit);
   $('#auth').hidden = !cloud;   // also hidden while loading
@@ -266,6 +267,10 @@ if (here === '/' && !reduce) {
   }
 }
 // ask "which side are you from?" once, after the loading screen
-if (!getSide()) { const ask1 = () => setTimeout(() => askSide(), 300); splash ? setTimeout(ask1, 2700) : ask1(); }
+// (waits until sign-in is known, so admins with a fixed side are never asked)
+if (!getSide()) {
+  const ask1 = () => { const go = () => setTimeout(() => { if (!sideLocked()) askSide(); }, 300); Store.loaded() ? go() : Store.on('loaded', go); };
+  splash ? setTimeout(ask1, 2700) : ask1();
+}
 status();
 Store.init();

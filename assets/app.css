@@ -279,6 +279,7 @@ body:not(.can-edit) .edit-only{display:none!important}
 /* ---------- which side (groom / bride) ---------- */
 .side-badge{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:999px;padding:6px 12px;background:var(--tint-mari);color:var(--bs-body-color);transition:transform .12s}
 .side-badge:active{transform:scale(.95)}
+.side-badge.locked{cursor:default}
 .side-badge span{font-weight:600;color:var(--bs-link-color);text-decoration:underline;text-underline-offset:2px}
 .hero .side-badge{background:#ffffff1f;color:#fff}.hero .side-badge span{color:var(--mari-2)}
 .side-ask{background:linear-gradient(180deg,var(--card-bg),var(--bs-body-bg))}

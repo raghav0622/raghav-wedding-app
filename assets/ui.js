@@ -10,7 +10,7 @@ export const digits = p => String(p || '').replace(/[^\d+]/g, '');
 export const waNum = p => { let d = digits(p).replace(/^\+/, ''); if (d.length === 10) d = '91' + d; if (d.length === 11 && d[0] === '0') d = '91' + d.slice(1); return d; };
 export const waLink = (phone, text) => `https://wa.me/${phone ? waNum(phone) : ''}${text ? '?text=' + encodeURIComponent(text) : ''}`;
 export const mapLink = place => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
-const NAMES = { 'iamraghavgoyal@gmail.com': 'Raghav', 'nandinigoyal000@gmail.com': 'Nandini', 'cgoyal200@gmail.com': 'C. Goyal' };
+const NAMES = { 'mehakmitruka@gmail.com': 'Mehak', 'iamraghavgoyal@gmail.com': 'Raghav', 'nandinigoyal000@gmail.com': 'Nandini', 'cgoyal200@gmail.com': 'C. Goyal' };
 export const nameOf = email => { if (NAMES[email]) return NAMES[email]; const n = String(email || '').split('@')[0].replace(/[._\d]+/g, ' ').trim(); return n ? n.replace(/\b\w/g, c => c.toUpperCase()) : email; };
 export const qParam = () => new URLSearchParams(location.search).get('q') || '';
 export const addDays = (d, n) => { const x = dd(d); x.setDate(x.getDate() + n); return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
@@ -74,7 +74,16 @@ export function download(name, text, type = 'text/plain') {
 // 'groom' | 'bride' | 'all'. Events have side: 'both' (default) | 'groom' | 'bride'.
 export const SIDES = [['both', 'Both sides'], ['groom', "Groom's side"], ['bride', "Bride's side"]];
 const SIDE_KEY = 'mr-side';
+// an admin's side is fixed by their account (set by the page shell); the super admin and visitors choose
+let forced = '';
+export const sideLocked = () => !!forced;
+export function setForcedSide(v) {
+  if (v === forced) return; forced = v || '';
+  if (forced) { const el = document.getElementById('sideAsk'); const m = el && window.bootstrap && window.bootstrap.Modal.getInstance(el); if (m) m.hide(); }
+  window.dispatchEvent(new CustomEvent('sidechange', { detail: getSide() }));
+}
 export function getSide() {
+  if (forced) return forced;
   try { const v = localStorage.getItem(SIDE_KEY); if (v) return v; } catch (e) {}
   const m = document.cookie.match(/(?:^|;\s*)mr-side=(\w+)/); return m ? m[1] : '';
 }
@@ -86,11 +95,13 @@ export function setSide(v) {
 export const sideOk = (e, side = getSide()) => !side || side === 'all' || !e.side || e.side === 'both' || e.side === side;
 export const sideLabel = s => s === 'groom' ? "Groom's side" : s === 'bride' ? "Bride's side" : s === 'all' ? 'Everything' : '';
 // small "Showing: Groom's side · change" button
-export const sideBadge = () => { const s = getSide(); return `<button type="button" class="side-badge" data-side-pick><i class="bi bi-people-fill"></i>${s && s !== 'all' ? esc(sideLabel(s)) : 'All functions'}<span>change</span></button>`; };
+export const sideBadge = () => { const s = getSide();
+  if (forced) return `<span class="side-badge locked"><i class="bi bi-people-fill"></i>${esc(sideLabel(s))}</span>`;
+  return `<button type="button" class="side-badge" data-side-pick><i class="bi bi-people-fill"></i>${s && s !== 'all' ? esc(sideLabel(s)) : 'All functions'}<span>change</span></button>`; };
 
 // Ask once (first visit) — or again when the visitor taps "change"
 export function askSide(force = false) {
-  if (!force && getSide()) return;
+  if (forced || (!force && getSide())) return;
   let el = document.getElementById('sideAsk');
   if (!el) {
     el = document.createElement('div');
