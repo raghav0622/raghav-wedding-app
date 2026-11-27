@@ -1,15 +1,41 @@
 rules_version = '2';
 // Paste into Firebase console → Firestore Database → Rules → Publish.
-// Only the Google accounts listed below can read or change the planner.
+// - Anyone signed in with Google can VIEW rooms, schedule and messages.
+// - Only admins can change anything, and only admins can see Tasks.
+// - Admins = the owners below (permanent) + emails added on the app's Admins page
+//   (stored at config/admins). Owners must match OWNERS in assets/store.js.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function family() {
-      return request.auth != null && request.auth.token.email in [
-        'ADD-YOUR-EMAIL@gmail.com'
+    function signedIn() { return request.auth != null; }
+    function email() { return request.auth.token.email.lower(); }
+    function owner() {
+      return signedIn() && email() in [
+        'cgoyal200@gmail.com',
+        'nandinigoyal000@gmail.com',
+        'iamraghavgoyal@gmail.com'
       ];
     }
+    function admin() {
+      return owner() || (signedIn()
+        && exists(/databases/$(database)/documents/config/admins)
+        && email() in get(/databases/$(database)/documents/config/admins).data.emails);
+    }
+
+    match /config/admins {
+      allow read: if signedIn();
+      allow write: if admin() && request.resource.data.emails is list;
+    }
     match /planner/{section} {
-      allow read, write: if family();
+      allow read: if section == 'tasks' ? admin() : signedIn();
+      allow write: if admin();
+    }
+    match /messages/{id} {
+      allow read: if signedIn();
+      allow create: if admin()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 2000;
+      allow delete: if admin();
     }
   }
 }

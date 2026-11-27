@@ -19,11 +19,9 @@
 .room .meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:auto}
 .room .meter div{height:100%;background:var(--ink)}
 .room .pp{font-size:13px;color:var(--mute)}
-.room.s-bride{background:var(--mariT)}.room.s-bride .meter div{background:var(--mari)}
-.room.s-groom{background:var(--pinkT)}.room.s-groom .meter div{background:var(--pink)}
-.room.s-common{background:var(--comT)}.room.s-common .meter div{background:var(--com)}
+.room.s-res{background:var(--mariT)}.room.s-res .meter div{background:var(--mari)}
+.room.s-in{background:var(--comT)}.room.s-in .meter div{background:var(--com)}
 .room.over .pp{color:var(--pink);font-weight:700}
-.room.dim{opacity:.28}
 .room.hit{box-shadow:inset 0 0 0 3px var(--pink)}
 .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-size:14px;color:var(--mute)}
 .legend span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-inline-end:6px;background:var(--c);border:1px solid var(--line)}

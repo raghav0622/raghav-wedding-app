@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Messages · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.post{display:grid;gap:8px;margin-bottom:18px}
+.post textarea{min-height:88px;resize:vertical}
+.post .row{justify-content:space-between}
+.board{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.board li{background:var(--mariT);border-radius:14px;padding:12px 14px;position:relative}
+.board li.me{background:var(--pinkT)}
+.board .who{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.board .who b{color:var(--ink)}
+.board p{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+.board .x{all:unset;cursor:pointer;font-size:13px;color:var(--pink);padding:4px 0;margin-top:4px;display:inline-block}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>Message board</h1>
+  <p class="sub">Notes and updates for the family. Posts go up straight away.</p>
+</header>
+<main class="band">
+  <form class="post edit-only" id="post" autocomplete="off">
+    <textarea id="txt" maxlength="2000" placeholder="Write a message — e.g. Halwai arriving 7 AM on 11 Dec" aria-label="Message"></textarea>
+    <div class="row"><span class="note" id="pmsg" style="margin:0"></span><button class="btn" type="submit">Post</button></div>
+  </form>
+  <div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn ghost" id="reload" type="button">Refresh messages</button></div>
+  <ul class="board" id="board"></ul>
+</main>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import { ask } from '/assets/shell.js';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+function render(){const M=Store.messages();
+ $('#board').innerHTML=M.length?M.map(m=>`<li class="${Store.mine(m)?'me':''}"><div class="who"><b>${esc(m.by)}</b><span>${when(m.at)}</span></div><p>${esc(m.text)}</p>${Store.canEdit()?`<button class="x" type="button" data-x="${esc(m.id)}">Delete</button>`:''}</li>`).join('')
+  :'<li style="background:none;padding:0" class="empty">No messages yet.</li>'}
+$('#post').addEventListener('submit',async e=>{e.preventDefault();const t=$('#txt').value.trim();if(!t)return;
+ $('#pmsg').textContent='Posting…';
+ try{await Store.post(t);$('#txt').value='';$('#pmsg').textContent=''}catch(err){$('#pmsg').textContent='Could not post: '+(err.code||err.message)}});
+$('#reload').addEventListener('click',async()=>{try{await Store.refetchMessages()}catch(e){}});
+document.addEventListener('click',async e=>{const x=e.target.closest('[data-x]');if(!x)return;
+ if(await ask('Delete this message for everyone?','Delete')){try{await Store.removeMessage(x.dataset.x)}catch(err){}}});
+Store.on('change',render);Store.on('status',render);
+render();
+</script>
+</body>
+</html>

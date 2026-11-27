@@ -4,8 +4,18 @@ Simple, mobile-first planner for Er. Mehak & Er. Raghav's wedding (9–12 Dec 20
 Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 
 ## Pages
-- `/` Home: countdown and functions
-- `/rooms` Aggarwal Sadan room allotment (tap a room → allot family, guests, dates)
+- `/` Home: countdown, next events, rooms/tasks/messages at a glance
+- `/schedule` Timeline of events (admins add/edit)
+- `/rooms` Aggarwal Sadan room allotment
+- `/tasks` Task list (admins only)
+- `/messages` Message board (posts go up instantly)
+- `/admins` Add or remove admins
+
+## Who can do what
+- Everyone must **sign in with Google**.
+- **Admins** can edit everything and see Tasks. Owners (permanent): cgoyal200@gmail.com, nandinigoyal000@gmail.com, iamraghavgoyal@gmail.com.
+- More admins are added on the **Admins** page (stored in Firestore `config/admins`). No code change needed.
+- Anyone else who signs in is **view only** (no Tasks, no editing, no posting).
 
 ## How saving works
 - Changes are kept on your phone straight away.
@@ -19,7 +29,7 @@ Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
    - Build → **Firestore Database** → Create database (production mode, region asia-south1).
    - Build → **Authentication** → Sign-in method → enable **Google**.
    - Authentication → Settings → **Authorized domains** → add your Vercel domain (e.g. `raghav-wedding-app.vercel.app`).
-   - Firestore → **Rules** → paste `firestore.rules` with your family's Gmail addresses → Publish.
+   - Firestore → **Rules** → paste `firestore.rules` → Publish.
 2. **Vercel** (vercel.com/new)
    - Import `raghav0622/raghav-wedding-app` → Framework preset **Other** → no build command → Deploy.
    - Every push to `main` redeploys automatically.
@@ -27,4 +37,5 @@ Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 ## Adding a page
 1. Copy `rooms.html` as a starting point (e.g. `guests.html`).
 2. Add it to `PAGES` in `assets/shell.js`.
-3. Add its section name to `SECTIONS` in `assets/store.js`.
+3. Add its section name to `SECTIONS` (and a default in `DEFAULTS`) in `assets/store.js`.
+4. For an admin-only page, add `data-admin-only` to `<body>` and `admin: true` in `PAGES`; also add it to `ADMIN_ONLY` in store.js and to the `tasks` read rule in firestore.rules.

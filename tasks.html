@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tasks · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.add{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:16px}
+.add .more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px}
+.filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.list li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:6px 6px 6px 2px;border-bottom:1px solid var(--line);background:var(--card)}
+.list li:last-child{border-bottom:0}
+.list input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0 auto;accent-color:var(--pink);cursor:pointer}
+.list .t{font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.list .m{font-size:13px;color:var(--mute)}
+.list .m .late{color:var(--pink);font-weight:700}
+.list li.done .t{text-decoration:line-through;color:var(--mute)}
+.del{all:unset;width:44px;height:44px;display:grid;place-items:center;cursor:pointer;color:var(--mute);border-radius:10px;font-size:22px}
+.del:hover{color:var(--pink)}
+.prog{height:8px;border-radius:4px;background:#ffffff22;overflow:hidden;margin-top:14px;max-width:420px}
+.prog div{height:100%;background:#ffc94a}
+@media(max-width:600px){.add .more{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add .more .btn{grid-column:1/-1;justify-content:center}}
+</style>
+</head>
+<body data-admin-only>
+<header class="band top">
+  <h1>Tasks</h1>
+  <p class="sub" id="sum">Loading…</p>
+  <div class="prog"><div id="bar" style="width:0"></div></div>
+</header>
+<main class="band">
+  <form class="add" id="add" autocomplete="off">
+    <input id="tTitle" placeholder="Add a task — e.g. Confirm tent at Aggarwal Sadan" aria-label="Task" required>
+    <div class="more">
+      <input id="tWho" placeholder="Who" aria-label="Who is doing it">
+      <input id="tDue" type="date" aria-label="Due date" min="2026-11-01" max="2026-12-31">
+      <button class="btn" type="submit">Add</button>
+    </div>
+  </form>
+  <div class="filters" id="filters"></div>
+  <ul class="list" id="list"></ul>
+  <p class="note">Ticks and new tasks stay on this phone until you press <b>Save</b>.</p>
+</main>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import { ask } from '/assets/shell.js';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let T=Store.get('tasks'), F='open';
+const today=new Date().toISOString().slice(0,10);
+const dl=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+const sortT=(a,b)=>(a.done-b.done)||((a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:0)||(a.at<b.at?-1:1);
+
+function render(){
+ const items=T.items||[],done=items.filter(i=>i.done).length;
+ $('#sum').textContent=items.length?`${done} of ${items.length} done · ${items.length-done} open`:'No tasks yet';
+ $('#bar').style.width=items.length?done/items.length*100+'%':'0';
+ $('#filters').innerHTML=[['open','Open'],['done','Done'],['all','All']].map(([k,l])=>`<button class="chip" type="button" data-f="${k}" aria-pressed="${F===k}">${l}</button>`).join('');
+ const vis=items.filter(i=>F==='all'||(F==='done'?i.done:!i.done)).sort(sortT);
+ $('#list').innerHTML=vis.length?vis.map(i=>`<li class="${i.done?'done':''}">
+  <input type="checkbox" data-c="${esc(i.id)}" ${i.done?'checked':''} aria-label="Mark done">
+  <div><div class="t">${esc(i.title)}</div><div class="m">${[i.who?esc(i.who):'',i.due?`<span class="${!i.done&&i.due<today?'late':''}">due ${dl(i.due)}</span>`:''].filter(Boolean).join(' · ')}</div></div>
+  <button class="del" type="button" data-d="${esc(i.id)}" aria-label="Delete task">×</button></li>`).join('')
+  :`<li style="display:block;padding:16px" class="m">${F==='done'?'Nothing done yet.':F==='open'?'All done!':'No tasks yet — add one above.'}</li>`;
+}
+const commit=()=>{Store.set('tasks',T);render()};
+
+$('#add').addEventListener('submit',e=>{e.preventDefault();const t=$('#tTitle').value.trim();if(!t)return;
+ (T.items||=[]).push({id:Store.newId(),title:t,who:$('#tWho').value.trim(),due:$('#tDue').value,done:false,at:new Date().toISOString()});
+ $('#tTitle').value='';$('#tWho').value='';$('#tDue').value='';$('#tTitle').focus();if(F==='done')F='open';commit()});
+document.addEventListener('click',async e=>{
+ const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
+ const d=e.target.closest('[data-d]');if(d){const it=T.items.find(i=>i.id===d.dataset.d);
+  if(it&&await ask(`Delete “${it.title}”?`,'Delete')){T.items=T.items.filter(i=>i!==it);commit()}}});
+document.addEventListener('change',e=>{const c=e.target.closest('[data-c]');if(!c)return;
+ const it=T.items.find(i=>i.id===c.dataset.c);if(it){it.done=c.checked;commit()}});
+Store.on('change',()=>{T=Store.get('tasks');render()});
+render();
+</script>
+</body>
+</html>

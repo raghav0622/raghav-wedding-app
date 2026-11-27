@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schedule · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.day{margin:0 0 26px}
+.day h2{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
+.day h2 small{font:500 15px Mukta,sans-serif;color:var(--mute)}
+.day.today h2::after{content:"Today";font:700 12px Mukta,sans-serif;background:var(--pink);color:#fff;border-radius:6px;padding:1px 8px}
+.tl{list-style:none;margin:0;padding:0 0 0 0;position:relative}
+.tl::before{content:"";position:absolute;left:5.6em;top:8px;bottom:8px;width:2px;background:var(--line)}
+.tl li{display:grid;grid-template-columns:5em minmax(0,1fr);gap:1.4em;padding:8px 0;position:relative}
+.tl li::before{content:"";position:absolute;left:calc(5.6em - 5px);top:16px;width:12px;height:12px;border-radius:50%;background:var(--mari);border:2px solid var(--bg)}
+.tl .tm{font:400 18px/1.3 "Rozha One",serif;text-align:end;white-space:nowrap;padding-top:2px}
+.tl .tm.none{font:500 13px Mukta,sans-serif;color:var(--mute);padding-top:6px}
+.ev{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;border-radius:12px;padding:8px 12px;background:var(--mariT)}
+.ev:focus-visible{outline:3px solid var(--mari)}
+.viewonly .ev{cursor:default}
+.ev b{display:block;font-size:17px;line-height:1.25}
+.ev .v{font-size:14px;color:var(--mute)}
+.ev .n{font-size:14px;margin-top:2px;white-space:pre-line}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}.f label{font-size:14px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>Schedule</h1>
+  <p class="sub" id="next"></p>
+</header>
+<main class="band">
+  <div class="head"><span class="note" style="margin:0" id="count"></span><button class="btn edit-only" id="new" type="button">+ Add event</button></div>
+  <div id="days"></div>
+</main>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dt">
+  <form class="dlg" id="frm" autocomplete="off">
+    <h2 id="dt">Event</h2>
+    <div class="f"><label for="eTitle">What</label><input id="eTitle" required placeholder="e.g. Mehendi, Baraat departure, Pheras"></div>
+    <div class="grid2">
+      <div class="f"><label for="eDate">Date</label><input id="eDate" type="date" required></div>
+      <div class="f"><label for="eTime">Time (optional)</label><input id="eTime" type="time"></div>
+    </div>
+    <div class="f"><label for="eVenue">Where</label><input id="eVenue" placeholder="Venue"></div>
+    <div class="f"><label for="eNotes">Notes</label><textarea id="eNotes" rows="3" placeholder="Dress code, who's in charge, transport…"></textarea></div>
+    <div class="acts">
+      <button type="button" class="btn warn" id="del">Delete</button>
+      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span>
+    </div>
+  </form>
+</div>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import { ask } from '/assets/shell.js';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=Store.get('schedule'), cur=null;
+const today=new Date().toISOString().slice(0,10);
+const dd=d=>new Date(d+'T00:00:00');
+const t12=t=>{const [h,m]=t.split(':').map(Number);return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`};
+const sorted=()=>(S.events||[]).slice().sort((a,b)=>(a.date+(a.time||'00:00')).localeCompare(b.date+(b.time||'00:00')));
+
+function render(){
+ const ev=sorted(),days={};ev.forEach(e=>(days[e.date]||=[]).push(e));
+ $('#count').textContent=ev.length?`${ev.length} events over ${Object.keys(days).length} days`:'';
+ const nx=ev.find(e=>e.date>=today);
+ $('#next').textContent=nx?`Next: ${nx.title} · ${dd(nx.date).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}${nx.time?' · '+t12(nx.time):''}`:'Build the timeline of events';
+ $('#days').innerHTML=Object.keys(days).length?Object.entries(days).map(([d,list])=>`<section class="day ${d===today?'today':''}">
+  <h2>${dd(d).getDate()} ${dd(d).toLocaleDateString('en-IN',{month:'short'})}<small>${dd(d).toLocaleDateString('en-IN',{weekday:'long'})}</small></h2>
+  <ol class="tl">${list.map(e=>`<li><span class="tm ${e.time?'':'none'}">${e.time?t12(e.time):'All day'}</span>
+   <button class="ev" type="button" data-id="${esc(e.id)}"><b>${esc(e.title)}</b>${e.venue?`<span class="v">${esc(e.venue)}</span>`:''}${e.notes?`<div class="n">${esc(e.notes)}</div>`:''}</button></li>`).join('')}</ol></section>`).join('')
+  :'<p class="empty">No events yet.</p>';
+}
+function open(id){if(!Store.canEdit())return;cur=id;const e=(S.events||[]).find(x=>x.id===id)||{date:'2026-12-11',time:''};
+ $('#dt').textContent=id?'Edit event':'New event';
+ $('#eTitle').value=e.title||'';$('#eDate').value=e.date;$('#eTime').value=e.time||'';$('#eVenue').value=e.venue||'';$('#eNotes').value=e.notes||'';
+ $('#del').style.visibility=id?'visible':'hidden';$('#ov').classList.add('on');$('#eTitle').focus()}
+const close=()=>{$('#ov').classList.remove('on');cur=null};
+const commit=()=>{Store.set('schedule',S);render()};
+
+$('#new').addEventListener('click',()=>open(null));
+document.addEventListener('click',e=>{const b=e.target.closest('.ev');if(b)open(b.dataset.id)});
+$('#cancel').addEventListener('click',close);
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$('#frm').addEventListener('submit',e=>{e.preventDefault();
+ const v={title:$('#eTitle').value.trim(),date:$('#eDate').value,time:$('#eTime').value,venue:$('#eVenue').value.trim(),notes:$('#eNotes').value.trim()};
+ if(!v.title||!v.date)return;S.events||=[];
+ if(cur)Object.assign(S.events.find(x=>x.id===cur),v);else S.events.push({id:Store.newId(),...v});
+ close();commit()});
+$('#del').addEventListener('click',async()=>{const id=cur;close();
+ if(await ask('Delete this event?','Delete')){S.events=S.events.filter(x=>x.id!==id);commit()}});
+Store.on('change',()=>{S=Store.get('schedule');render()});
+render();
+</script>
+</body>
+</html>

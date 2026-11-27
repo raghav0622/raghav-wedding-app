@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admins · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.list{list-style:none;margin:0 0 18px;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.list li:last-child{border-bottom:0}
+.list small{color:var(--mute)}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+</style>
+</head>
+<body data-admin-only>
+<header class="band top">
+  <h1>Admins</h1>
+  <p class="sub">Admins can edit everything and see Tasks. Anyone else who signs in with Google can only view.</p>
+</header>
+<main class="band">
+  <h2>Who can edit</h2>
+  <ul class="list" id="list"></ul>
+  <form class="add" id="add" autocomplete="off">
+    <input id="em" type="email" inputmode="email" placeholder="name@gmail.com" aria-label="Gmail address to make admin" required>
+    <button class="btn" type="submit">Add admin</button>
+  </form>
+  <p class="note" id="msg">Changes here apply straight away (no Save needed). Owners can't be removed.</p>
+</main>
+
+<script type="module">
+import { Store, OWNERS } from '/assets/store.js';
+import { ask } from '/assets/shell.js';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(){
+ $('#list').innerHTML=OWNERS.map(e=>`<li><span>${esc(e)}</span><small>Owner</small></li>`).join('')+
+  Store.extraAdmins().map(e=>`<li><span>${esc(e)}</span><button class="btn warn" type="button" data-r="${esc(e)}">Remove</button></li>`).join('')}
+async function setList(list){$('#msg').textContent='Saving…';
+ try{await Store.setAdmins(list);$('#msg').textContent='Updated.'}catch(e){$('#msg').textContent='Could not update: '+(e.code||e.message)}}
+$('#add').addEventListener('submit',async e=>{e.preventDefault();const v=$('#em').value.trim().toLowerCase();if(!v)return;
+ if(Store.admins().includes(v)){$('#msg').textContent='Already an admin.';return}
+ await setList([...Store.extraAdmins(),v]);$('#em').value=''});
+document.addEventListener('click',async e=>{const r=e.target.closest('[data-r]');if(!r)return;
+ if(await ask(`Remove ${r.dataset.r} as admin? They will become view-only.`,'Remove'))await setList(Store.extraAdmins().filter(x=>x!==r.dataset.r))});
+Store.on('change',render);
+render();
+</script>
+</body>
+</html>

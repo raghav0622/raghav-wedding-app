@@ -30,6 +30,15 @@ h2{font:400 26px/1.1 "Rozha One",serif;margin:0 0 12px}
 .ov.on{display:flex}
 .dlg{background:var(--bg);color:var(--ink);border-radius:16px;width:min(560px,100%);padding:22px;box-shadow:0 20px 60px #0006}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:6px}
+.gate{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:24px;background:var(--band);color:#fbeef5;background-image:radial-gradient(circle at 100% 0,#f4a30040 0,transparent 50%),radial-gradient(circle at 0 100%,#c8155c55 0,transparent 55%)}
+.gate.on{display:flex}
+.gcard{width:min(420px,100%);text-align:center}
+.gcard h1{margin:6px 0 10px}
+.gtag{color:#ffc94a;font:400 18px "Rozha One",serif;margin:0}
+.gsub{color:#e9c9d9;margin:0 0 22px}
+.gbtn{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:54px;border:0;border-radius:12px;background:#fff;color:#1f1f1f;font:700 17px Mukta,sans-serif;cursor:pointer;margin-bottom:16px}
+.viewonly .edit-only{display:none!important}
+.row{display:flex;gap:8px;align-items:center}
 .top{background:var(--band);color:#fbeef5;padding-bottom:24px;background-image:radial-gradient(circle at 100% 0,#f4a30033 0,transparent 45%),radial-gradient(circle at 0 100%,#c8155c40 0,transparent 50%)}
 .sub{margin:6px 0 0;color:#e9c9d9}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:20px}
