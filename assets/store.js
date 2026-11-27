@@ -47,6 +47,28 @@ const DEFAULTS = {
 };
 const fresh = s => (DEFAULTS[s] || (() => ({})))();
 
+// ---- merging: when someone else saved first, combine instead of throwing changes away ----
+const LISTKEY = { rooms: 'rooms', schedule: 'events', checklists: 'lists' };
+const listOf = (s, d) => s.endsWith('__p') ? d : (d || {})[LISTKEY[s] || 'items'];
+const idsOf = (s, d) => { const l = listOf(s, d); return !l ? [] : Array.isArray(l) ? l.map(x => x && x.id).filter(Boolean) : Object.keys(l); };
+function merge(s, remote, local, deleted) {
+  const del = new Set(deleted || []);
+  if (s.endsWith('__p')) { const out = { ...(remote || {}), ...(local || {}) }; del.forEach(k => delete out[k]); return out; }
+  const k = LISTKEY[s] || 'items';
+  const out = { ...(remote || {}), ...(local || {}) };            // other fields: local wins
+  for (const [f, v] of Object.entries(remote || {})) if (f !== k && v && typeof v === 'object' && !Array.isArray(v) && local && local[f] && typeof local[f] === 'object') out[f] = { ...v, ...local[f] };
+  const R = (remote || {})[k], L = (local || {})[k];
+  if (Array.isArray(R) || Array.isArray(L)) {
+    const lmap = new Map((L || []).map(x => [x.id, x]));
+    const res = (L || []).filter(x => !del.has(x.id));
+    (R || []).forEach(x => { if (!lmap.has(x.id) && !del.has(x.id)) res.push(x); });
+    out[k] = res;
+  } else {
+    const o = { ...(R || {}), ...(L || {}) }; del.forEach(id => delete o[id]); out[k] = o;
+  }
+  return out;
+}
+
 const listeners = {};
 const emit = (ev, d) => (listeners[ev] || []).forEach(f => f(d));
 
@@ -64,6 +86,12 @@ let saving = false;
 let state = 'idle';        // idle | saving | saved | error
 let lastError = '';
 
+function noteDeleted(s, e, next) {
+  const now = new Set(idsOf(s, next));
+  const gone = idsOf(s, e.data).filter(id => !now.has(id));
+  if (gone.length) e.deleted = [...new Set([...(e.deleted || []), ...gone])].filter(id => !now.has(id));
+  else if (e.deleted) e.deleted = e.deleted.filter(id => !now.has(id));
+}
 function setState(s, err = '') { state = s; lastError = err; emit('status'); }
 function why(err) {
   const c = (err && (err.code || err.message)) || String(err);
@@ -95,10 +123,10 @@ export const Store = {
         const x = {}; PRIVATE[s].forEach(f => { if (r[f]) x[f] = r[f]; delete r[f]; });
         if (Object.keys(x).length) priv[k] = x;
       }
-      const pe = entry(s + '__p'); pe.data = priv; pe.dirty = true;
+      const pe = entry(s + '__p'); noteDeleted(s + '__p', pe, priv); pe.data = priv; pe.dirty = true;
       data = pub;
     }
-    const e = entry(s); e.data = data; e.dirty = true; writeCache();
+    const e = entry(s); noteDeleted(s, e, data); e.data = data; e.dirty = true; writeCache();
     if (this.canSync()) { clearTimeout(timer); setState('saving'); timer = setTimeout(() => this.flush(), SAVE_DELAY); }
     else emit('status');
   },
@@ -125,10 +153,9 @@ export const Store = {
       const [app, fs, au] = await Promise.all([
         import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')]);
       const a = app.initializeApp(firebaseConfig);
-      let db;
-      try { db = fs.initializeFirestore(a, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
-      catch (e) { db = fs.getFirestore(a); }
-      fb = { db, auth: au.getAuth(a), fs, au };
+      // No Firestore IndexedDB persistence: it can stall on iPhone and silently block saving.
+      // This file keeps its own copy in localStorage for offline viewing instead.
+      fb = { db: fs.getFirestore(a), auth: au.getAuth(a), fs, au };
       this.mode = 'cloud';
       au.onAuthStateChanged(fb.auth, u => this._onUser(u));
     } catch (e) { this.mode = 'local'; ready = true; emit('error', e); }
@@ -177,7 +204,12 @@ export const Store = {
       if (r === e.rev || (e.inflight && r === e.inflight)) return;   // our own write echoing back / no change
       if (r < e.rev) return;                                           // stale
     }
-    if (e.dirty) emit('notice', 'Someone else changed this at the same time — showing their version. Please check your last change.');
+    if (e.dirty) {          // keep our unsent changes on top of the newer saved version, then save again
+      cache[s] = { data: merge(s, d.data, e.data, e.deleted), rev: r, dirty: true, deleted: e.deleted, updatedAt: d.updatedAt, updatedBy: d.updatedBy };
+      writeCache(); emit('change'); emit('status');
+      if (this.canSync() && this.canEdit()) { clearTimeout(timer); timer = setTimeout(() => this.flush(), SAVE_DELAY); }
+      return;
+    }
     cache[s] = { data: d.data, rev: r, dirty: false, updatedAt: d.updatedAt, updatedBy: d.updatedBy };
     writeCache(); emit('change'); emit('status');
     if (this.canEdit() && this.hasPrivate(s, d.data)) setTimeout(() => this.set(s, this.get(s)), 1500);   // move old phone/notes into the private doc
@@ -191,7 +223,8 @@ export const Store = {
     const { fs, db } = fb;
     try {
       for (const s of SECTIONS) {
-        const e = cache[s]; if (!e?.dirty) continue;
+       for (let attempt = 0; attempt < 3; attempt++) {
+        const e = cache[s]; if (!e?.dirty) break;
         const ref = fs.doc(db, 'planner', s);
         const sent = e.data;
         let next = 0;
@@ -207,13 +240,17 @@ export const Store = {
           }),
           new Promise((_, rej) => setTimeout(() => rej(new Error('no connection')), 20000)),
         ]).finally(() => { e.inflight = 0; });
+        const live = cache[s];   // a listener may have replaced the entry meanwhile
         if (ok) {
-          e.rev = next; e.updatedAt = new Date().toISOString(); e.updatedBy = this.who();
-          if (e.data === sent) e.dirty = false;
-        } else {   // someone saved in between: take theirs
-          const snap = await fs.getDoc(ref);
-          if (snap.exists()) this._remote(s, snap, true);
+          live.rev = Math.max(live.rev || 0, next); live.updatedAt = new Date().toISOString(); live.updatedBy = this.who();
+          if (live.data === sent) { live.dirty = false; live.deleted = []; }
+          break;
         }
+        // someone saved in between: merge our changes onto theirs and try again
+        const snap = await fs.getDoc(ref);
+        if (snap.exists()) { const d = snap.data(); cache[s] = { ...live, data: merge(s, d.data, live.data, live.deleted), rev: d.rev || 0, dirty: true }; emit('change'); }
+        else { live.rev = 0; }
+       }
       }
       writeCache();
       setState(this.pending() ? 'saving' : 'saved');
@@ -221,7 +258,7 @@ export const Store = {
       fail(err);
     } finally {
       saving = false;
-      if (this.pending() && state !== 'error') timer = setTimeout(() => this.flush(), SAVE_DELAY);
+      if (this.pending()) timer = setTimeout(() => this.flush(), state === 'error' ? 15000 : SAVE_DELAY);
     }
   },
   retry() { this.flush(); },
@@ -266,3 +303,4 @@ export const Store = {
 // try to save before the page goes away (no "Leave site?" popup)
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && Store.pending()) Store.flush(); });
 addEventListener('pagehide', () => { if (Store.pending()) Store.flush(); });
+export const __test = { merge, noteDeleted };
