@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<title>Today · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.now{border-radius:16px;padding:16px;background:var(--mariT);margin-bottom:14px}
+.now .lab{font-size:13px;font-weight:700;color:var(--pink)}
+.now b{display:block;font:400 28px/1.1 "Rozha One",serif;margin:2px 0}
+.now .v{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card)}
+.box h2{font-size:22px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.box h2 a{font:600 14px Mukta,sans-serif;color:var(--pink);text-decoration:none}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.rows li:first-child{border-top:0}
+.rows .t{font:400 16px/1.3 "Rozha One",serif;text-align:end;white-space:nowrap}
+.rows .m{display:block;font-size:14px;color:var(--mute)}
+.rows li.done{opacity:.5}
+.rows li.cur .t{color:var(--pink)}
+.none{color:var(--mute);font-size:14px;padding:4px 0}
+.sum textarea{min-height:200px;font-size:14px}
+.sum .acts{justify-content:flex-start}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1 id="title">Today</h1>
+  <p class="sub" id="sub"></p>
+</header>
+<main class="band">
+  <div class="filters" id="days"></div>
+  <div id="now"></div>
+  <div class="grid" id="grid"></div>
+  <section class="box sum edit-only" style="margin-top:16px">
+    <h2>Morning summary</h2>
+    <div class="grid2"><div class="f"><label for="who">For</label><select id="who"></select></div></div>
+    <textarea id="txt" aria-label="Summary text"></textarea>
+    <div class="acts"><a class="btn" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn ghost" id="copy" type="button">Copy</button></div>
+  </section>
+</main>
+<script type="module">
+import { Store } from '/assets/store.js';
+import '/assets/shell.js';
+import { $, esc, today, dd, t12, dLong, rupees, nameOf, addDays, waLink } from '/assets/ui.js';
+const DAYS=['2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
+const T0=today();
+let D=DAYS.includes(T0)?T0:(T0<DAYS[0]?DAYS[0]:T0);
+const nowHM=()=>{const n=new Date();return String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')};
+const li=(t,main,sub,cls='')=>`<li class="${cls}"><span class="t">${t||''}</span><div>${main}${sub?`<span class="m">${sub}</span>`:''}</div></li>`;
+const box=(title,href,items,empty)=>`<section class="box"><h2>${title}${href?`<a href="${href}">Open →</a>`:''}</h2>${items.length?`<ul class="rows">${items.join('')}</ul>`:`<p class="none">${empty}</p>`}</section>`;
+
+function render(){
+ const S=Store.get('schedule').events||[],A=Store.get('arrivals').items||[],V=Store.get('vehicles').items||[],R=Store.get('rooms').rooms||{};
+ const admin=Store.canEdit();
+ $('#days').innerHTML=[...new Set([...(DAYS.includes(T0)?[]:[T0]),...DAYS])].sort().map(d=>`<button class="chip" type="button" data-d="${d}" aria-pressed="${d===D}">${d===T0?'Today':dd(d).getDate()+' Dec'}</button>`).join('');
+ $('#title').textContent=D===T0?'Today':dLong(D);
+ $('#sub').textContent=(D===T0?dLong(D)+' · ':'')+'What is happening, who is arriving, and what is due.';
+ const ev=S.filter(e=>e.date===D&&e.status!=='cancelled').sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const hm=D===T0?nowHM():'00:00';
+ const cur=D===T0?[...ev].reverse().find(e=>e.time&&e.time<=hm&&(!e.end||e.end>hm)&&e.status!=='done'):null;
+ const nxt=ev.find(e=>(e.time||'')>hm&&e.status!=='done')||(!cur?ev.find(e=>e.status!=='done'):null);
+ const show=cur||nxt;
+ $('#now').innerHTML=show?`<div class="now"><span class="lab">${cur?'Happening now':'Next'}</span><b>${esc(show.title)}</b><span class="v">${show.time?t12(show.time)+' · ':''}${esc(show.venue||'')}</span>
+  ${(show.duties||[]).length?`<div class="m" style="margin-top:6px">${show.duties.map(x=>esc(x.job+(x.who?' — '+x.who:''))).join(' · ')}</div>`:''}</div>`:'';
+ const boxes=[];
+ boxes.push(box('Functions','/schedule',ev.map(e=>li(e.time?t12(e.time):'All day',`<b>${esc(e.title)}</b>`,[e.venue,...(e.duties||[]).map(x=>x.job+(x.who?' — '+x.who:''))].filter(Boolean).map(esc).join(' · '),(e.status==='done'?'done':'')+(e===cur?' cur':''))),'No functions on this day.'));
+ const arr=A.filter(a=>a.date===D).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ boxes.push(box(`Arrivals (${arr.reduce((s,a)=>s+(+a.people||0),0)} people)`,'/arrivals',arr.map(a=>li(a.time?t12(a.time):'',`<b>${esc(a.who)}</b>`,[a.from,a.pick?'pickup: '+a.pick:'NO PICKUP YET',a.to?'→ '+a.to:''].filter(Boolean).map(esc).join(' · '),a.done?'done':'')),'No arrivals on this day.'));
+ const trips=V.filter(v=>v.date===D).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ boxes.push(box('Vehicles','/vehicles',trips.map(v=>li(v.time?t12(v.time):'',`<b>${esc(v.name)}</b> ${esc(v.from||'')} → ${esc(v.to||'')}`,[v.driver,v.seats?v.seats+' seats':''].filter(Boolean).map(esc).join(' · '),v.done?'done':'')),'No trips on this day.'));
+ const ins=Object.entries(R).filter(([,a])=>a.inD===D),outs=Object.entries(R).filter(([,a])=>a.outD===D);
+ boxes.push(box('Aggarwal Sadan','/rooms',[...ins.map(([k,a])=>li('In',`<b>Room ${esc(k==='HALL'?'Hall':k)}</b> ${esc(a.party||'')}`,a.status==='in'?'checked in':'not checked in yet',a.status==='in'?'done':'')),
+  ...outs.map(([k,a])=>li('Out',`<b>Room ${esc(k==='HALL'?'Hall':k)}</b> ${esc(a.party||'')}`,a.status==='out'?'checked out':'still in',a.status==='out'?'done':''))],'No check-ins or check-outs.'));
+ if(admin){
+  const Tk=(Store.get('tasks').items||[]).filter(t=>!t.done&&t.due&&t.due<=D);
+  boxes.push(box('Tasks due','/tasks',Tk.map(t=>li(t.due<D?'Late':'Due',`<b>${esc(t.title)}</b>`,[t.to?nameOf(t.to):t.who,t.fn].filter(Boolean).map(esc).join(' · '))),'Nothing due.'));
+  const B=(Store.get('budget').items||[]).filter(b=>(+b.total||0)>(+b.paid||0)&&b.due&&b.due<=addDays(D,7));
+  boxes.push(box('Payments due (7 days)','/budget',B.map(b=>li(dd(b.due).getDate()+' Dec',`<b>${rupees(b.total-b.paid)}</b> ${esc(b.vendor||b.item)}`,esc(b.item))),'No payments due.'));
+  const Sh=(Store.get('shopping').items||[]).filter(x=>!x.done&&(!x.fn||ev.some(e=>e.title===x.fn)));
+  boxes.push(box('Shopping still to buy','/shopping',Sh.slice(0,12).map(x=>li(x.qty||'',`<b>${esc(x.item)}</b>`,[x.who,x.fn].filter(Boolean).map(esc).join(' · '))),'Nothing pending.'));
+ }
+ $('#grid').innerHTML=boxes.join('');
+ if(admin&&document.activeElement!==$("#txt"))summary();
+}
+
+function summary(){
+ const sel=$('#who');const ad=Store.admins();const me=Store.email();
+ const h=ad.map(e=>`<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('');if(sel.dataset.h!==h){const v=sel.value;sel.innerHTML=h;sel.dataset.h=h;sel.value=v||me||ad[0]}
+ const who=sel.value,nm=nameOf(who).toLowerCase();
+ const S=Store.get('schedule').events||[],Tk=Store.get('tasks').items||[],B=Store.get('budget').items||[],A=Store.get('arrivals').items||[];
+ const L=[`*Good morning ${nameOf(who)}!* — ${dLong(D)}`,''];
+ const ev=S.filter(e=>e.date===D&&e.status!=='cancelled').sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ if(ev.length){L.push('*Functions*');ev.forEach(e=>L.push(`• ${e.time?t12(e.time)+' ':''}${e.title}${e.venue?' — '+e.venue:''}`));L.push('')}
+ const duties=ev.flatMap(e=>(e.duties||[]).filter(x=>x.who&&x.who.toLowerCase().includes(nm)).map(x=>`• ${e.title}: ${x.job}`));
+ if(duties.length){L.push('*Your duties*',...duties,'')}
+ const mine=Tk.filter(t=>!t.done&&t.to===who&&(!t.due||t.due<=addDays(D,1)));
+ if(mine.length){L.push('*Your tasks*');mine.forEach(t=>L.push(`• ${t.title}${t.due?(t.due<D?' (overdue)':t.due===D?' (today)':' (tomorrow)'):''}`));L.push('')}
+ const pay=B.filter(b=>(+b.total||0)>(+b.paid||0)&&b.due&&b.due<=addDays(D,7)).sort((a,b)=>a.due.localeCompare(b.due));
+ if(pay.length){L.push('*Payments due this week*');pay.forEach(b=>L.push(`• ${rupees(b.total-b.paid)} — ${b.vendor||b.item} by ${dd(b.due).getDate()} Dec`));L.push('')}
+ const np=A.filter(a=>a.date===D&&!a.pick&&!a.done);
+ if(np.length){L.push('*Arrivals without pickup*');np.forEach(a=>L.push(`• ${a.time?t12(a.time)+' ':''}${a.who}${a.from?' at '+a.from:''}`));L.push('')}
+ if(L.length<=2)L.push('Nothing pending. Enjoy the day!');
+ $('#txt').value=L.join('\n').trim();update()}
+function update(){$('#wa').href=waLink('',$('#txt').value)}
+
+document.addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){D=d.dataset.d;render()}});
+$('#who').addEventListener('change',summary);
+$('#txt').addEventListener('input',update);
+$('#copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText($('#txt').value);e.target.textContent='Copied'}catch(x){e.target.textContent='Copy blocked'}setTimeout(()=>e.target.textContent='Copy',1500)});
+Store.on('change',render);Store.on('status',render);
+render();setInterval(()=>{if(D===T0)render()},60000);
+</script>
+</body>
+</html>

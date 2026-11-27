@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<title>Vehicles · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.list>li.done{opacity:.55}
+.tm{font:400 18px/1 "Rozha One",serif;margin-inline-end:6px}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>Vehicles &amp; trips</h1>
+  <p class="sub">Cars and buses, drivers, and every trip between venues.</p>
+  <div class="stats" id="stats"></div>
+</header>
+<main class="band">
+  <div class="head"><input id="q" type="search" placeholder="Search vehicle, driver, place" aria-label="Search trips"><button class="btn edit-only" id="new" type="button">+ Add trip</button></div>
+  <div class="filters" id="filters"></div>
+  <div id="days"></div>
+</main>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dt">
+  <form class="dlg" id="frm" autocomplete="off">
+    <h2 id="dt">Trip</h2>
+    <div class="grid2">
+      <div class="f"><label for="vName">Vehicle</label><input id="vName" list="vl" required placeholder="e.g. Bus 1, Innova (RJ13…)"><datalist id="vl"></datalist></div>
+      <div class="f"><label for="vSeats">Seats</label><input id="vSeats" type="number" min="1" max="80"></div>
+      <div class="f"><label for="vDriver">Driver</label><input id="vDriver"></div>
+      <div class="f"><label for="vPhone">Driver phone</label><input id="vPhone" type="tel" inputmode="tel"></div>
+      <div class="f"><label for="vDate">Date</label><input id="vDate" type="date" required></div>
+      <div class="f"><label for="vTime">Leaves at</label><input id="vTime" type="time"></div>
+      <div class="f"><label for="vFrom">From</label><input id="vFrom" list="pl" placeholder="Aggarwal Sadan"></div>
+      <div class="f"><label for="vTo">To</label><input id="vTo" list="pl" placeholder="Anandam Resort"></div>
+    </div>
+    <datalist id="pl"><option>Aggarwal Sadan</option><option>Home</option><option>Anandam Resort</option><option>Mitruka Bhawan, Hanumangarh</option><option>Sri Ganganagar Jn (railway station)</option><option>Bus stand, Sri Ganganagar</option></datalist>
+    <div class="f"><label for="vNotes">Who goes / notes</label><input id="vNotes" placeholder="e.g. Sharma & Bansal families"></div>
+    <div class="acts">
+      <button type="button" class="btn warn" id="del">Delete</button>
+      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span>
+    </div>
+  </form>
+</div>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import { ask } from '/assets/shell.js';
+import { $, esc, modal, phoneBtns, today, dd, t12, qParam } from '/assets/ui.js';
+let V=Store.get('vehicles'), F='upcoming', Q=qParam(), cur=null;
+$('#q').value=Q;
+const dlg=modal($('#ov'));
+
+function render(){
+ const T=today(),items=(V.items||[]).slice().sort((a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));
+ const vehicles=[...new Set(items.map(v=>v.name))];
+ $('#stats').innerHTML=[[vehicles.length,'vehicles'],[items.length,'trips'],[items.filter(v=>v.date===T).length,'trips today'],[items.filter(v=>!v.driver).length,'no driver set']]
+  .map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+ $('#filters').innerHTML=[['upcoming','Still to go'],['today','Today'],['all','All'],...vehicles.map(n=>['v:'+n,n])].map(([k,l])=>`<button class="chip" type="button" data-f="${esc(k)}" aria-pressed="${F===k}">${esc(l)}</button>`).join('');
+ const q=Q.toLowerCase();
+ const vis=items.filter(v=>(F==='all'||(F==='today'?v.date===T:F.startsWith('v:')?v.name===F.slice(2):!v.done))&&(!q||[v.name,v.driver,v.from,v.to,v.notes].join(' ').toLowerCase().includes(q)));
+ const days={};vis.forEach(v=>(days[v.date]||=[]).push(v));
+ $('#days').innerHTML=Object.keys(days).length?Object.entries(days).map(([d,list])=>`<h2 class="dayh">${dd(d).getDate()} ${dd(d).toLocaleDateString('en-IN',{month:'short'})}<small>${dd(d).toLocaleDateString('en-IN',{weekday:'long'})}${d===T?' · today':''}</small></h2>
+  <ul class="list">${list.map(v=>`<li class="${v.done?'done':''}"><button class="main" type="button" data-id="${esc(v.id)}"><b><span class="tm">${v.time?t12(v.time):''}</span>${esc(v.name)}</b>
+   <span class="m">${esc(v.from||'?')} → ${esc(v.to||'?')}</span>
+   ${v.driver?`<span class="pill y">Driver: ${esc(v.driver)}</span>`:'<span class="pill n">No driver yet</span>'}${v.seats?`<span class="pill">${esc(v.seats)} seats</span>`:''}${v.done?'<span class="pill">Done</span>':''}
+   ${v.notes?`<span class="m">${esc(v.notes)}</span>`:''}</button>
+   <span class="acts2">${phoneBtns(v.phone,v.driver||v.name)}<button class="ic edit-only" type="button" data-done="${esc(v.id)}" aria-label="${v.done?'Mark not done':'Mark trip done'}">${v.done?'↺':'✓'}</button></span></li>`).join('')}</ul>`).join('')
+  :`<p class="empty">${items.length?'Nothing here.':'No trips added yet.'}</p>`}
+
+function open(id){if(!Store.canEdit())return;cur=id;const all=V.items||[];const v=all.find(x=>x.id===id)||{date:'2026-12-11',from:'Aggarwal Sadan'};
+ $('#dt').textContent=id?'Edit trip':'New trip';
+ $('#vl').innerHTML=[...new Set(all.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
+ [['vName','name'],['vSeats','seats'],['vDriver','driver'],['vPhone','phone'],['vDate','date'],['vTime','time'],['vFrom','from'],['vTo','to'],['vNotes','notes']].forEach(([el,k])=>$('#'+el).value=v[k]??'');
+ $('#del').style.visibility=id?'visible':'hidden';dlg.open();$('#vName').focus()}
+// picking a known vehicle fills its driver, phone and seats
+$('#vName').addEventListener('change',()=>{const last=[...(V.items||[])].reverse().find(x=>x.name===$('#vName').value);if(last){['driver','phone','seats'].forEach(k=>{const el=$('#v'+k[0].toUpperCase()+k.slice(1));if(!el.value)el.value=last[k]||''})}});
+const commit=()=>{Store.set('vehicles',V);render()};
+
+$('#new').addEventListener('click',()=>open(null));
+$('#q').addEventListener('input',e=>{Q=e.target.value.trim();render()});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
+ const d=e.target.closest('[data-done]');if(d){const v=V.items.find(x=>x.id===d.dataset.done);if(v){v.done=!v.done;commit()}return}
+ const m=e.target.closest('.main[data-id]');if(m)open(m.dataset.id)});
+$('#cancel').addEventListener('click',dlg.close);
+$('#frm').addEventListener('submit',e=>{e.preventDefault();
+ const v={name:$('#vName').value.trim(),seats:+$('#vSeats').value||'',driver:$('#vDriver').value.trim(),phone:$('#vPhone').value.trim(),date:$('#vDate').value,time:$('#vTime').value,
+  from:$('#vFrom').value.trim(),to:$('#vTo').value.trim(),notes:$('#vNotes').value.trim()};
+ if(!v.name||!v.date)return;V.items||=[];
+ if(cur)Object.assign(V.items.find(x=>x.id===cur),v);else V.items.push({id:Store.newId(),done:false,...v});
+ dlg.close();commit()});
+$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();if(await ask('Delete this trip?','Delete')){V.items=V.items.filter(x=>x.id!==id);commit()}});
+Store.on('change',()=>{V=Store.get('vehicles');render()});
+Store.on('status',()=>{V=Store.get('vehicles');render()});
+render();
+</script>
+</body>
+</html>

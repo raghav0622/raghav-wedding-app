@@ -20,6 +20,7 @@
 .room .meter div{height:100%;background:var(--ink)}
 .room .pp{font-size:13px;color:var(--mute)}
 .room.s-res{background:var(--mariT)}.room.s-res .meter div{background:var(--mari)}
+.room.s-out{background:var(--card)}.room.s-out .who{color:var(--mute);text-decoration:line-through}
 .room.s-in{background:var(--comT)}.room.s-in .meter div{background:var(--com)}
 .room.over .pp{color:var(--pink);font-weight:700}
 .room.hit{box-shadow:inset 0 0 0 3px var(--pink)}

@@ -60,7 +60,8 @@
 import { Store } from '/assets/store.js';
 import { ask } from '/assets/shell.js';
 import { $, esc, modal, rupees, dShort, today } from '/assets/ui.js';
-let B=Store.get('budget'), F='all', Q='', cur=null;
+let B=Store.get('budget'), F='all', Q=new URLSearchParams(location.search).get('q')||'', cur=null;
+document.querySelector('#q').value=Q;
 const dlg=modal($('#ov'));
 const bal=b=>Math.max(0,(+b.total||0)-(+b.paid||0));
 

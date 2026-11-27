@@ -60,7 +60,8 @@ import { Store } from '/assets/store.js';
 import { ask } from '/assets/shell.js';
 import { $, esc, seg, modal, phoneBtns, today, dd, t12 } from '/assets/ui.js';
 const MODES=[['train','Train'],['bus','Bus'],['car','Car'],['flight','Flight'],['other','Other']];
-let A=Store.get('arrivals'), F='upcoming', Q='', cur=null;
+let A=Store.get('arrivals'), F='upcoming', Q=new URLSearchParams(location.search).get('q')||'', cur=null;
+document.querySelector('#q').value=Q;
 const dlg=modal($('#ov'));
 
 function render(){

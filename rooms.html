@@ -84,8 +84,10 @@ const DATES=['2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
 const clampD=(d,def)=>!d?def:d<DATES[0]?DATES[0]:d>DATES[DATES.length-1]?DATES[DATES.length-1]:d;
 const dl=d=>+d.split('-')[2]+' Dec';
 const NIGHTS=['all','2026-12-10','2026-12-11','2026-12-12'];
-const STATS=[['reserved','Reserved'],['in','Checked in']];
-let S=Store.get('rooms'), F={night:'all',q:''}, cur=null;
+const STATS=[['reserved','Reserved'],['in','Checked in'],['out','Checked out']];
+const STLBL={reserved:'Reserved',in:'Checked in',out:'Checked out'};
+let S=Store.get('rooms'), F={night:'all',q:new URLSearchParams(location.search).get('q')||''}, cur=null;
+$('#q').value=F.q;
 Store.on('change',()=>{S=Store.get('rooms');render()});
 Store.on('status',()=>render());
 
@@ -101,9 +103,9 @@ function match(id){const a=S.rooms[id];if(!F.q)return false;const q=F.q.toLowerC
 function tile(r){
  if(!r)return '<div class="cell lob"><span>Lobby</span></div>';
  const a=S.rooms[r.id],cap=capOf(r.id),act=a&&on(a,F.night),n=a?count(a):0;
- const cls=['room',act?(a.status==='in'?'s-in':'s-res'):'',act&&cap&&n>cap?'over':'',match(r.id)?'hit':''].join(' ');
+ const cls=['room',act?(a.status==='in'?'s-in':a.status==='out'?'s-out':'s-res'):'',act&&cap&&n>cap?'over':'',match(r.id)?'hit':''].join(' ');
  const head=`<span class="no"><b>${esc(r.label||r.id)}</b><i>${r.beds?esc(r.beds)+' beds':cap?cap+' persons':'set capacity'}</i></span>`;
- const body=act?`<span class="who">${esc(a.party||'Unnamed party')}</span><span class="pp">${n} of ${cap||'?'} · ${a.status==='in'?'checked in':'reserved'}</span><span class="meter"><div style="width:${cap?Math.min(100,n/cap*100):100}%"></div></span>`
+ const body=act?`<span class="who">${esc(a.party||'Unnamed party')}</span><span class="pp">${n} of ${cap||'?'} · ${(STLBL[a.status]||'Reserved').toLowerCase()}</span><span class="meter"><div style="width:${cap?Math.min(100,n/cap*100):100}%"></div></span>`
   :a?`<span class="free">Free this night · ${esc(a.party||'booked')} other nights</span>`:`<span class="free">Vacant</span>`;
  return `<button class="${cls}" data-id="${esc(r.id)}" aria-label="${esc(nameOf(r.id))}">${head}${body}</button>`}
 
@@ -117,8 +119,8 @@ function render(){
   .map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}${F.night!=='all'?' · night of '+dl(F.night):''}</span></div>`).join('');
  $('#nights').innerHTML=NIGHTS.map(n=>`<button class="chip" type="button" data-n="${n}" aria-pressed="${F.night===n}">${n==='all'?'All':dl(n)}</button>`).join('');
  const rows=ALL.filter(r=>S.rooms[r.id]).filter(r=>on(S.rooms[r.id],F.night)).filter(r=>!F.q||match(r.id));
- $('#reg').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Room</th><th>Family</th><th>Guests</th><th>Stay</th><th>Contact</th><th>Notes</th></tr></thead><tbody>${
-  rows.map(r=>{const a=S.rooms[r.id];return `<tr><td class="nw"><b>${esc(r.label||r.id)}</b></td><td>${esc(a.party)}<br><span class="tag">${a.status==='in'?'Checked in':'Reserved'}</span></td><td>${count(a)} · ${esc((a.guests||[]).join(', '))}</td><td class="nw">${a.inD?dl(a.inD)+' → '+dl(a.outD):''}</td><td class="nw">${esc(a.phone)}</td><td>${esc(a.notes)}</td></tr>`}).join('')
+ $('#reg').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Room</th><th>Family</th><th>Guests</th><th>Stay</th><th>Contact</th><th>Notes</th><th class="noprint edit-only">Desk</th></tr></thead><tbody>${
+  rows.map(r=>{const a=S.rooms[r.id];return `<tr><td class="nw"><b>${esc(r.label||r.id)}</b></td><td>${esc(a.party)}<br><span class="tag">${STLBL[a.status]||'Reserved'}</span></td><td>${count(a)} · ${esc((a.guests||[]).join(', '))}</td><td class="nw">${a.inD?dl(a.inD)+' → '+dl(a.outD):''}</td><td class="nw">${esc(a.phone)}</td><td>${esc(a.notes)}</td><td class="noprint edit-only nw">${a.status==='in'?`<button class="btn ghost" type="button" data-ck="${esc(r.id)}" data-to="out">Check out</button>`:a.status==='out'?`<button class="btn ghost" type="button" data-ck="${esc(r.id)}" data-to="in">Undo check-out</button>`:`<button class="btn" type="button" data-ck="${esc(r.id)}" data-to="in">Check in</button>`}</td></tr>`}).join('')
  }</tbody></table>`:`<p class="empty">No rooms allotted${F.night!=='all'||F.q?' for this filter':' yet — tap a room on the plan to start'}.</p>`;
 }
 
@@ -152,6 +154,7 @@ function check(){const n=guests().length,c=+$('#fCap').value||0,w=[];
 const commit=()=>{Store.set('rooms',S);render()};
 
 document.addEventListener('click',e=>{
+ const ck=e.target.closest('[data-ck]');if(ck){if(!Store.canEdit())return;const a=S.rooms[ck.dataset.ck];if(a){a.status=ck.dataset.to;a[ck.dataset.to==='in'?'inAt':'outAt']=new Date().toISOString();commit()}return}
  const t=e.target.closest('[data-id],[data-n],.seg .chip');if(!t)return;
  if(t.dataset.id)open(t.dataset.id);
  else if(t.dataset.n){F.night=t.dataset.n;render()}

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<title>Shopping · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.add{display:grid;gap:8px;margin-bottom:14px}
+.add .more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px}
+.sl{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sl li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:4px;padding:6px 10px 6px 2px;border-bottom:1px solid var(--line);background:var(--card)}
+.sl li:last-child{border-bottom:0}
+.sl input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0 auto;accent-color:var(--pink)}
+.sl .main{all:unset;cursor:pointer;min-width:0}
+.sl .t{font-weight:500;overflow-wrap:anywhere}
+.sl .m{font-size:13px;color:var(--mute)}
+.sl .c{font:400 17px "Rozha One",serif;white-space:nowrap}
+.sl li.done .t{text-decoration:line-through;color:var(--mute)}
+@media(max-width:600px){.add .more{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add .more .btn{grid-column:1/-1;justify-content:center}}
+</style>
+</head>
+<body data-admin-only>
+<header class="band top">
+  <h1>Shopping list</h1>
+  <p class="sub" id="sum"></p>
+  <div class="stats" id="stats"></div>
+</header>
+<main class="band">
+  <form class="add" id="add" autocomplete="off">
+    <input id="sItem" placeholder="Add an item — e.g. Haldi thaal set" aria-label="Item" required>
+    <div class="more">
+      <input id="sQty" placeholder="Qty" aria-label="Quantity">
+      <input id="sWho" list="wl" placeholder="Who buys" aria-label="Who buys"><datalist id="wl"></datalist>
+      <select id="sFn" aria-label="For which function"></select>
+      <input id="sCost" type="number" min="0" inputmode="numeric" placeholder="Cost ₹" aria-label="Cost">
+      <button class="btn" type="submit">Add</button>
+    </div>
+  </form>
+  <div class="filters" id="filters"></div>
+  <ul class="sl" id="list"></ul>
+  <p class="note">Items with a cost are added to <a href="/budget">Budget</a> under “Shopping” automatically (counted as paid once ticked bought).</p>
+</main>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dt">
+  <form class="dlg" id="frm" autocomplete="off">
+    <h2 id="dt">Edit item</h2>
+    <div class="f"><label for="eItem">Item</label><input id="eItem" required></div>
+    <div class="grid2">
+      <div class="f"><label for="eQty">Qty</label><input id="eQty"></div>
+      <div class="f"><label for="eWho">Who buys</label><input id="eWho" list="wl"></div>
+      <div class="f"><label for="eFn">Function</label><select id="eFn"></select></div>
+      <div class="f"><label for="eCost">Cost (₹)</label><input id="eCost" type="number" min="0" inputmode="numeric"></div>
+    </div>
+    <div class="f"><label for="eNotes">Notes</label><input id="eNotes" placeholder="Shop, colour, size…"></div>
+    <div class="acts"><button type="button" class="btn warn" id="del">Delete</button>
+      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span></div>
+  </form>
+</div>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import { ask } from '/assets/shell.js';
+import { $, esc, modal, rupees, nameOf } from '/assets/ui.js';
+let L=Store.get('shopping'), F='todo', cur=null;
+const dlg=modal($('#ov'));
+const fns=()=>[...new Set((Store.get('schedule').events||[]).map(e=>e.title))];
+const put=(s,h)=>{const el=$(s);if(el.dataset.h===h)return;const v=el.value;el.innerHTML=h;el.dataset.h=h;el.value=v||''};
+
+// mirror each costed item into Budget (one budget line per shopping item)
+function syncBudget(){
+ const B=Store.get('budget');B.items||=[];const items=L.items||[];const ids=new Set(items.map(i=>i.id));
+ B.items=B.items.filter(b=>!b.shopId||ids.has(b.shopId));
+ for(const i of items){const c=+i.cost||0;let b=B.items.find(x=>x.shopId===i.id);
+  if(!c){if(b)B.items=B.items.filter(x=>x!==b);continue}
+  const v={item:'Shopping: '+i.item,vendor:i.who||'',cat:'Shopping',total:c,paid:i.done?c:0,due:'',notes:[i.qty,i.fn].filter(Boolean).join(' · '),shopId:i.id};
+  if(b)Object.assign(b,v);else B.items.push({id:Store.newId(),...v})}
+ Store.set('budget',B)}
+
+function render(){
+ const items=L.items||[],done=items.filter(i=>i.done);
+ const cost=items.reduce((s,i)=>s+(+i.cost||0),0);
+ $('#sum').textContent=items.length?`${done.length} of ${items.length} bought`:'What to buy, who buys it, and what it cost.';
+ $('#stats').innerHTML=[[items.length-done.length,'to buy'],[done.length,'bought'],[rupees(cost),'total cost']].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+ const fn='<option value="">Any function</option>'+fns().map(f=>`<option>${esc(f)}</option>`).join('');put('#sFn',fn);put('#eFn',fn);
+ $('#wl').innerHTML=[...new Set([...Store.admins().map(nameOf),...items.map(i=>i.who).filter(Boolean)])].map(n=>`<option value="${esc(n)}">`).join('');
+ const fl=[['todo','To buy'],['done','Bought'],['all','All'],...fns().filter(f=>items.some(i=>i.fn===f)).map(f=>['fn:'+f,f])];
+ $('#filters').innerHTML=fl.map(([k,l])=>`<button class="chip" type="button" data-f="${esc(k)}" aria-pressed="${F===k}">${esc(l)}</button>`).join('');
+ const vis=items.filter(i=>F==='all'||(F==='done'?i.done:F.startsWith('fn:')?i.fn===F.slice(3):!i.done)).sort((a,b)=>(a.done-b.done)||(a.fn||'').localeCompare(b.fn||''));
+ $('#list').innerHTML=vis.length?vis.map(i=>`<li class="${i.done?'done':''}"><input type="checkbox" data-c="${esc(i.id)}" ${i.done?'checked':''} aria-label="Bought">
+  <button class="main" type="button" data-e="${esc(i.id)}"><div class="t">${esc(i.item)}${i.qty?` <span class="m">× ${esc(i.qty)}</span>`:''}</div><div class="m">${[i.who,i.fn,i.notes].filter(Boolean).map(esc).join(' · ')}</div></button>
+  <span class="c">${+i.cost?rupees(i.cost):''}</span></li>`).join(''):`<li style="display:block;padding:14px" class="m">${F==='todo'?'Nothing left to buy.':'Nothing here.'}</li>`}
+const commit=()=>{Store.set('shopping',L);syncBudget();render()};
+const find=id=>(L.items||[]).find(i=>i.id===id);
+
+$('#add').addEventListener('submit',e=>{e.preventDefault();const t=$('#sItem').value.trim();if(!t)return;
+ (L.items||=[]).push({id:Store.newId(),item:t,qty:$('#sQty').value.trim(),who:$('#sWho').value.trim(),fn:$('#sFn').value,cost:+$('#sCost').value||0,done:false});
+ $('#sItem').value='';$('#sQty').value='';$('#sCost').value='';$('#sItem').focus();commit()});
+document.addEventListener('click',async e=>{const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
+ const ed=e.target.closest('[data-e]');if(ed){const i=find(ed.dataset.e);if(!i)return;cur=i.id;
+  $('#eItem').value=i.item;$('#eQty').value=i.qty||'';$('#eWho').value=i.who||'';$('#eFn').value=i.fn||'';$('#eCost').value=i.cost||'';$('#eNotes').value=i.notes||'';dlg.open()}});
+document.addEventListener('change',e=>{const c=e.target.closest('[data-c]');if(!c)return;const i=find(c.dataset.c);if(i){i.done=c.checked;commit()}});
+$('#cancel').addEventListener('click',dlg.close);
+$('#frm').addEventListener('submit',e=>{e.preventDefault();const i=find(cur);if(!i)return;
+ Object.assign(i,{item:$('#eItem').value.trim()||i.item,qty:$('#eQty').value.trim(),who:$('#eWho').value.trim(),fn:$('#eFn').value,cost:+$('#eCost').value||0,notes:$('#eNotes').value.trim()});dlg.close();commit()});
+$('#del').addEventListener('click',async()=>{const i=find(cur);dlg.close();if(i&&await ask(`Delete “${i.item}”?`,'Delete')){L.items=L.items.filter(x=>x!==i);commit()}});
+Store.on('change',()=>{L=Store.get('shopping');render()});Store.on('status',render);
+render();
+</script>
+</body>
+</html>

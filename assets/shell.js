@@ -6,14 +6,19 @@ import { Store } from './store.js';
 
 const PAGES = [
   { href: '/', label: 'Home' },
+  { href: '/today', label: 'Today' },
   { href: '/schedule', label: 'Schedule' },
   { href: '/guests', label: 'Guests' },
   { href: '/rooms', label: 'Aggarwal Sadan Rooms' },
   { href: '/arrivals', label: 'Arrivals' },
-  { href: '/contacts', label: 'Contacts' },
-  { href: '/messages', label: 'Messages' },
+  { href: '/vehicles', label: 'Vehicles' },
+  { href: '/food', label: 'Food count' },
+  { href: '/contacts', label: 'Contacts', admin: true },
+  { href: '/messages', label: 'Messages', admin: true },
   { href: '/tasks', label: 'Tasks', admin: true },
+  { href: '/shopping', label: 'Shopping', admin: true },
   { href: '/budget', label: 'Budget', admin: true },
+  { href: '/shagun', label: 'Shagun', admin: true },
   { href: '/admins', label: 'Admins', admin: true },
 ];
 const here = location.pathname.replace(/\.html$/, '').replace(/\/index$/, '/') || '/';

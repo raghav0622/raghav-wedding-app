@@ -8,13 +8,20 @@ import { firebaseConfig } from './firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const KEY = 'raghavkimehak:v3';
-const SECTIONS = ['rooms', 'tasks', 'schedule', 'contacts', 'guests', 'arrivals', 'budget'];
-// Admins (signed in with Google) can change everything and see Tasks/Budget.
-// Everyone else - signed in or not - can only view.
+// Private fields (phone numbers, notes) of public pages are stored in a separate
+// admin-only document "<section>__p", so non-admins never receive them.
+const PRIVATE = { guests: ['phone', 'notes'], rooms: ['phone', 'notes'], arrivals: ['phone', 'notes'], vehicles: ['phone'] };
+const BASE = ['rooms', 'tasks', 'schedule', 'contacts', 'guests', 'arrivals', 'budget', 'shagun', 'vehicles', 'shopping'];
+const SECTIONS = [...BASE, ...Object.keys(PRIVATE).map(s => s + '__p')];
+// Admins (signed in with Google) can change everything and see all private data.
+// Everyone else - signed in or not - can only view the public parts.
 // OWNERS are permanent admins (also hard-coded in firestore.rules).
 // More admins are added from the Admins page and stored in Firestore at config/admins.
 export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com'];
-const ADMIN_ONLY = ['tasks', 'budget'];   // sections only admins can read
+// sections only admins can read (must match privateSection() in firestore.rules)
+const ADMIN_ONLY = ['tasks', 'budget', 'contacts', 'shagun', 'shopping', ...Object.keys(PRIVATE).map(s => s + '__p')];
+// where the records live inside each section with private fields
+const recs = (s, d) => s === 'rooms' ? Object.entries(d.rooms || {}) : (d.items || []).map(x => [x.id, x]);
 const SAVE_DELAY = 700;         // ms after the last change
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const DEFAULTS = {
@@ -24,6 +31,9 @@ const DEFAULTS = {
   guests: () => ({ items: [] }),
   arrivals: () => ({ items: [] }),
   budget: () => ({ items: [] }),
+  shagun: () => ({ items: [] }),
+  vehicles: () => ({ items: [] }),
+  shopping: () => ({ items: [] }),
   schedule: () => ({ events: [
     { id: id(), date: '2026-12-09', time: '', title: 'Haldi', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },
     { id: id(), date: '2026-12-10', time: '', title: 'Baan', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },
@@ -65,9 +75,26 @@ export const Store = {
   mode: 'local',
   newId: id,
   on(ev, f) { (listeners[ev] ||= []).push(f); },
-  get(s) { return structuredClone(entry(s).data); },
+  get(s) {
+    const d = structuredClone(entry(s).data);
+    if (PRIVATE[s] && this.canEdit()) {           // admins: merge private fields back in
+      const p = entry(s + '__p').data || {};
+      for (const [k, r] of recs(s, d)) if (p[k]) Object.assign(r, p[k]);
+    }
+    return d;
+  },
+  hasPrivate(s, d) { return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => r[f])); },
   set(s, data) {
     if (!this.canEdit()) return;
+    if (PRIVATE[s]) {                              // split private fields out
+      const pub = structuredClone(data), priv = {};
+      for (const [k, r] of recs(s, pub)) {
+        const x = {}; PRIVATE[s].forEach(f => { if (r[f]) x[f] = r[f]; delete r[f]; });
+        if (Object.keys(x).length) priv[k] = x;
+      }
+      const pe = entry(s + '__p'); pe.data = priv; pe.dirty = true;
+      data = pub;
+    }
     const e = entry(s); e.data = data; e.dirty = true; writeCache();
     if (this.canSync()) { clearTimeout(timer); setState('saving'); timer = setTimeout(() => this.flush(), SAVE_DELAY); }
     else emit('status');
@@ -108,8 +135,9 @@ export const Store = {
     unsub.forEach(f => f()); unsub = [];
     user = u;
     const { fs, db } = fb;
-    // admins list first (decides what this person may read). Everything else is readable without signing in.
-    await new Promise(res => {
+    // admins list first (decides what this person may read). Public parts are readable without signing in.
+    if (!u) { cache._admins = []; cache._messages = []; for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
+    else await new Promise(res => {
       let first = true;
       unsub.push(fs.onSnapshot(fs.doc(db, 'config', 'admins'), snap => {
         cache._admins = snap.exists() ? (snap.data().emails || []) : [];
@@ -123,7 +151,8 @@ export const Store = {
       if (ADMIN_ONLY.includes(s) && !this.canEdit()) { cache[s] = { data: fresh(s), rev: 0, dirty: false }; continue; }
       unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => this._remote(s, snap), fail));
     }
-    // live messages
+    // live messages (admins only)
+    if (!this.canEdit()) { cache._messages = []; emit('change'); return; }
     const q = fs.query(fs.collection(db, 'messages'), fs.orderBy('at', 'desc'), fs.limit(200));
     unsub.push(fs.onSnapshot(q, snap => {
       cache._messages = snap.docs.map(d => ({ id: d.id, ...d.data() })); writeCache(); emit('change');
@@ -146,6 +175,7 @@ export const Store = {
     if (e.dirty) emit('notice', 'Someone else changed this at the same time — showing their version. Please check your last change.');
     cache[s] = { data: d.data, rev: r, dirty: false, updatedAt: d.updatedAt, updatedBy: d.updatedBy };
     writeCache(); emit('change'); emit('status');
+    if (this.canEdit() && this.hasPrivate(s, d.data)) setTimeout(() => this.set(s, this.get(s)), 1500);   // move old phone/notes into the private doc
   },
 
   // Save every changed section now.

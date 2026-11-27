@@ -44,6 +44,11 @@
   <div class="count" id="count" aria-live="off"></div>
 </header>
 
+<section class="band" style="padding-bottom:0">
+  <input id="find" type="search" placeholder="Search everything — name, room, phone, town…" aria-label="Search everything" style="max-width:640px">
+  <ul class="list" id="found" style="margin-top:10px;max-width:640px" hidden></ul>
+  <p class="note" style="margin-top:12px"><a class="btn" href="/today" style="min-height:40px">Open Today board</a></p>
+</section>
 <main class="band cols">
   <section>
     <h2>Coming up</h2>
@@ -82,18 +87,40 @@ function mini(){
   ['/guests','Guests',coming.reduce((s,g)=>s+(+g.count||0),0),`people coming · ${G.filter(g=>(g.rsvp||'pending')==='pending').length} pending`],
   ['/rooms','Aggarwal Sadan',rooms.length+' / 21','rooms allotted'],
   ['/arrivals','Arrivals',A.filter(a=>a.date===today).length,`today · ${A.filter(a=>!a.done&&!a.pick).length} need pickup`],
-  ['/contacts','Contacts',(Store.get('contacts').items||[]).length,'saved'],
+  ['/vehicles','Vehicles',(Store.get('vehicles').items||[]).filter(v=>v.date===today).length,'trips today'],
  ];
  if(Store.canEdit()){
   const T=Store.get('tasks').items||[],B=Store.get('budget').items||[];
   const tot=B.reduce((s,b)=>s+(+b.total||0),0),paid=B.reduce((s,b)=>s+(+b.paid||0),0);
   tiles.push(['/tasks','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`]);
   tiles.push(['/budget','Budget','₹'+Math.round(tot-paid).toLocaleString('en-IN'),'balance to pay']);
+  tiles.push(['/contacts','Contacts',(Store.get('contacts').items||[]).length,'saved']);
+  tiles.push(['/shopping','Shopping',(Store.get('shopping').items||[]).filter(i=>!i.done).length,'to buy']);
  }
  document.getElementById('glance').innerHTML=tiles.map(([h,t,b,s])=>`<a class="gl" href="${h}"><em>${t}</em><b>${esc(b)}</b><span>${esc(s)}</span></a>`).join('');
- const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];const L=document.getElementById('lastMsg');
+ const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];const L=document.getElementById('lastMsg');L.hidden=!Store.canEdit();
  L.innerHTML=`<div class="big" style="font-size:30px">Messages</div>`+(m?`<p style="margin:8px 0 4px;white-space:pre-line">${esc(m.text.length>160?m.text.slice(0,160)+'…':m.text)}</p><p class="note" style="margin:0 0 12px">${esc(m.by)}</p>`:'<p class="note">No messages yet.</p>')+'<a class="btn" href="/messages">Open board</a>'}
-function all(){events();mini()}
+// ---- search everything ----
+function find(q){q=q.toLowerCase();const out=[];const has=(...v)=>v.join(' ').toLowerCase().includes(q);
+ const add=(page,label,title,sub)=>out.push({page,label,title,sub});
+ (Store.get('guests').items||[]).forEach(g=>{if(has(g.name,g.town,g.phone,g.notes))add('/guests','Guest',g.name,[g.town,g.count?g.count+' people':'',g.room?'Room '+g.room:''].filter(Boolean).join(' · '))});
+ Object.entries(Store.get('rooms').rooms||{}).forEach(([k,a])=>{if(has(k,a.party,a.phone,(a.guests||[]).join(' ')))add('/rooms','Room',(k==='HALL'?'Hall':'Room '+k)+' · '+(a.party||''),(a.inD||'')&&`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`)});
+ (Store.get('arrivals').items||[]).forEach(a=>{if(has(a.who,a.from,a.pick,a.ref,a.phone))add('/arrivals','Arrival',a.who,`${+a.date.slice(8)} Dec ${a.time||''} · ${a.from||''}`)});
+ (Store.get('vehicles').items||[]).forEach(v=>{if(has(v.name,v.driver,v.from,v.to,v.notes))add('/vehicles','Trip',v.name,`${+v.date.slice(8)} Dec ${v.time||''} · ${v.from||''} → ${v.to||''}`)});
+ (Store.get('schedule').events||[]).forEach(e=>{if(has(e.title,e.venue,(e.duties||[]).map(d=>d.job+' '+d.who).join(' ')))add('/schedule','Function',e.title,`${+e.date.slice(8)} Dec · ${e.venue||''}`)});
+ if(Store.canEdit()){
+  (Store.get('contacts').items||[]).forEach(c=>{if(has(c.name,c.role,c.phone,c.notes))add('/contacts','Contact',c.name,[c.role,c.phone].filter(Boolean).join(' · '))});
+  (Store.get('tasks').items||[]).forEach(t=>{if(has(t.title,t.who,t.fn,t.notes))add('/tasks','Task',t.title,t.done?'done':'open')});
+  (Store.get('shopping').items||[]).forEach(i=>{if(has(i.item,i.who,i.fn))add('/shopping','Shopping',i.item,i.done?'bought':'to buy')});
+  (Store.get('budget').items||[]).forEach(b=>{if(has(b.item,b.vendor,b.cat))add('/budget','Budget',b.item,b.vendor||'')});
+  (Store.get('shagun').items||[]).forEach(x=>{if(has(x.from,x.item))add('/shagun','Shagun',x.from,x.fn||'')});
+ }
+ return out}
+function showFind(){const q=document.getElementById('find').value.trim();const ul=document.getElementById('found');
+ if(q.length<2){ul.hidden=true;return}const r=find(q);ul.hidden=false;
+ ul.innerHTML=r.length?r.slice(0,30).map(x=>`<li><a class="main" href="${x.page}?q=${encodeURIComponent(q)}" style="text-decoration:none;color:inherit"><b>${esc(x.title)}</b><span class="m"><span class="pill">${esc(x.label)}</span>${esc(x.sub||'')}</span></a><span></span></li>`).join(''):'<li style="display:block;color:var(--mute)">Nothing found.</li>'}
+document.getElementById('find').addEventListener('input',showFind);
+function all(){events();mini();showFind()}
 all();Store.on('change',all);Store.on('status',mini);
 </script>
 </body>

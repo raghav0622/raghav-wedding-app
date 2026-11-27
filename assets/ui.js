@@ -57,3 +57,9 @@ export function download(name, text, type = 'text/plain') {
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+// ?q=... from Home search pre-fills a page's search box
+export const qParam = () => new URLSearchParams(location.search).get('q') || '';
+export const people = g => +g.count || 0;
+// local date n days from a yyyy-mm-dd string
+export const addDays = (d, n) => { const x = dd(d); x.setDate(x.getDate() + n); return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };

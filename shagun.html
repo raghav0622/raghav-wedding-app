@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<title>Shagun · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.quick{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
+.quick2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:14px}
+.amt{font:400 19px/1.1 "Rozha One",serif;white-space:nowrap;text-align:end}
+@media(max-width:600px){.quick{grid-template-columns:minmax(0,1fr) 110px}.quick .btn{grid-column:1/-1;justify-content:center}}
+</style>
+</head>
+<body data-admin-only>
+<header class="band top">
+  <h1>Shagun &amp; gifts</h1>
+  <p class="sub">Who gave what at each function. Admins only.</p>
+  <div class="stats" id="stats"></div>
+</header>
+<main class="band">
+  <form id="add" autocomplete="off">
+    <div class="quick">
+      <input id="qFrom" list="gl" placeholder="From (name / family)" aria-label="From" required><datalist id="gl"></datalist>
+      <input id="qAmt" type="number" min="0" inputmode="numeric" placeholder="₹ cash" aria-label="Cash amount">
+      <button class="btn" type="submit">Add</button>
+    </div>
+    <div class="quick2">
+      <select id="qFn" aria-label="Function"></select>
+      <input id="qItem" placeholder="Or gift item (e.g. silver glass)" aria-label="Gift item">
+    </div>
+  </form>
+  <div class="head"><input id="q" type="search" placeholder="Search name, item" aria-label="Search shagun"></div>
+  <div class="filters" id="filters"></div>
+  <ul class="list" id="list"></ul>
+  <div class="row" style="margin-top:12px"><button class="btn ghost" id="copy" type="button">Copy list</button></div>
+</main>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dt">
+  <form class="dlg" id="frm" autocomplete="off">
+    <h2 id="dt">Edit entry</h2>
+    <div class="f"><label for="eFrom">From</label><input id="eFrom" list="gl" required></div>
+    <div class="grid2">
+      <div class="f"><label for="eAmt">Cash (₹)</label><input id="eAmt" type="number" min="0" inputmode="numeric"></div>
+      <div class="f"><label for="eFn">Function</label><select id="eFn"></select></div>
+    </div>
+    <div class="f"><label for="eItem">Gift item</label><input id="eItem"></div>
+    <div class="f"><label for="eNotes">Notes</label><input id="eNotes" placeholder="Received by, envelope no., return gift…"></div>
+    <div class="acts"><button type="button" class="btn warn" id="del">Delete</button>
+      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span></div>
+  </form>
+</div>
+
+<script type="module">
+import { Store } from '/assets/store.js';
+import { ask } from '/assets/shell.js';
+import { $, esc, modal, rupees, qParam } from '/assets/ui.js';
+let S=Store.get('shagun'), F='all', Q=qParam(), cur=null;$('#q').value=Q;
+const dlg=modal($('#ov'));
+const fns=()=>[...new Set((Store.get('schedule').events||[]).map(e=>e.title))];
+const put=(s,h)=>{const el=$(s);if(el.dataset.h===h)return;const v=el.value;el.innerHTML=h;el.dataset.h=h;el.value=v||''};
+function render(){
+ const items=(S.items||[]).slice().sort((a,b)=>(b.at||'').localeCompare(a.at||''));
+ const tot=items.reduce((s,x)=>s+(+x.amt||0),0);
+ const byFn={};items.forEach(x=>byFn[x.fn||'Other']=(byFn[x.fn||'Other']||0)+(+x.amt||0));
+ $('#stats').innerHTML=[[rupees(tot),'cash total'],[items.length,'entries'],[items.filter(x=>x.item).length,'gift items'],...Object.entries(byFn).slice(0,3).map(([f,v])=>[rupees(v),f])].map(([b,s])=>`<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+ const fo=fns().map(f=>`<option>${esc(f)}</option>`).join('')+'<option>Other</option>';put('#qFn',fo);put('#eFn',fo);
+ $('#gl').innerHTML=(Store.get('guests').items||[]).map(g=>`<option value="${esc(g.name)}">`).join('');
+ const used=[...new Set(items.map(x=>x.fn||'Other'))];
+ $('#filters').innerHTML=[['all','All'],...used.map(f=>[f,f])].map(([k,l])=>`<button class="chip" type="button" data-f="${esc(k)}" aria-pressed="${F===k}">${esc(l)}</button>`).join('');
+ const q=Q.toLowerCase();
+ const vis=items.filter(x=>(F==='all'||(x.fn||'Other')===F)&&(!q||[x.from,x.item,x.notes].join(' ').toLowerCase().includes(q)));
+ $('#list').innerHTML=vis.length?vis.map(x=>`<li><button class="main" type="button" data-id="${esc(x.id)}"><b>${esc(x.from)}</b><span class="m">${[x.fn,x.item,x.notes].filter(Boolean).map(esc).join(' · ')}</span></button><span class="amt">${+x.amt?rupees(x.amt):''}</span></li>`).join('')
+  :`<li style="display:block;color:var(--mute)">${items.length?'No match.':'No entries yet.'}</li>`}
+const commit=()=>{Store.set('shagun',S);render()};
+$('#add').addEventListener('submit',e=>{e.preventDefault();const f=$('#qFrom').value.trim();if(!f)return;
+ (S.items||=[]).push({id:Store.newId(),from:f,amt:+$('#qAmt').value||0,item:$('#qItem').value.trim(),fn:$('#qFn').value,at:new Date().toISOString(),by:Store.email()});
+ $('#qFrom').value='';$('#qAmt').value='';$('#qItem').value='';$('#qFrom').focus();commit()});
+$('#q').addEventListener('input',e=>{Q=e.target.value.trim();render()});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
+ const m=e.target.closest('.main[data-id]');if(m){const x=S.items.find(i=>i.id===m.dataset.id);if(!x)return;cur=x.id;
+  $('#eFrom').value=x.from;$('#eAmt').value=x.amt||'';$('#eFn').value=x.fn||'Other';$('#eItem').value=x.item||'';$('#eNotes').value=x.notes||'';dlg.open()}});
+$('#cancel').addEventListener('click',dlg.close);
+$('#frm').addEventListener('submit',e=>{e.preventDefault();const x=S.items.find(i=>i.id===cur);if(!x)return;
+ Object.assign(x,{from:$('#eFrom').value.trim()||x.from,amt:+$('#eAmt').value||0,fn:$('#eFn').value,item:$('#eItem').value.trim(),notes:$('#eNotes').value.trim()});dlg.close();commit()});
+$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();if(await ask('Delete this entry?','Delete')){S.items=S.items.filter(i=>i.id!==id);commit()}});
+$('#copy').addEventListener('click',async e=>{const L=(S.items||[]).map(x=>`${x.from} — ${x.fn||''} — ${+x.amt?rupees(x.amt):''} ${x.item||''}`.trim());
+ try{await navigator.clipboard.writeText('Shagun list\n'+L.join('\n'));e.target.textContent='Copied'}catch(x){e.target.textContent='Copy blocked'}setTimeout(()=>e.target.textContent='Copy list',1500)});
+Store.on('change',()=>{S=Store.get('shagun');render()});Store.on('status',render);
+render();
+</script>
+</body>
+</html>

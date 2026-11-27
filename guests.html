@@ -41,6 +41,7 @@
     <div class="f"><span class="lab">RSVP</span><div class="seg" id="gRsvp"></div></div>
     <div class="f"><span class="lab">Coming for</span><div class="seg" id="gFns"></div></div>
     <div class="f"><label for="gNotes">Notes</label><input id="gNotes" placeholder="Vegetarian only, elderly — ground floor…"></div>
+    <div class="f" id="gWaBox"><span class="lab">Send on WhatsApp</span><div class="row" style="flex-wrap:wrap" id="gWa"></div></div>
     <p class="note" id="gWarn" style="color:var(--pink);min-height:20px;margin:0 0 8px"></p>
     <div class="acts">
       <button type="button" class="btn warn" id="del">Delete</button>
@@ -52,7 +53,7 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import { ask } from '/assets/shell.js';
-import { $, esc, seg, multi, multiVal, modal, phoneBtns, dShort } from '/assets/ui.js';
+import { $, esc, seg, multi, multiVal, modal, phoneBtns, dShort, dLong, t12, waLink, mapLink, qParam } from '/assets/ui.js';
 
 const ROOMS=['101','102','103','104','105','106','107','108','109','110','HALL','201','202','203','204','205','206','207','208','209','210'];
 const BEDS={'101':'','102':'2+1','103':'2+1','104':'1+1','105':'1+1','106':'2+1','107':'2+1','108':'2+2','109':'2+1','110':'2+2+2','HALL':'','201':'2+1','202':'2+1','203':'2+1','204':'1+1','205':'1+1','206':'2+1','207':'2+1','208':'2+2','209':'2+1','210':'2+2+2'};
@@ -61,7 +62,17 @@ const rLabel=r=>r==='HALL'?"Hall 20'×20'":r==='101'?'101 Office':r;
 const DATES=['2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
 const clampD=(d,def)=>!d?def:d<DATES[0]?DATES[0]:d>DATES[DATES.length-1]?DATES[DATES.length-1]:d;
 const RSVP=[['pending','Pending'],['yes','Coming'],['no','Not coming']];
-let G=Store.get('guests'), R=Store.get('rooms'), F='all', Q='', cur=null;
+let G=Store.get('guests'), R=Store.get('rooms'), F='all', Q=qParam(), cur=null;
+$('#q').value=Q;
+// ready-made WhatsApp messages for a guest family
+function messages(g){
+ const site=location.origin, ev=(Store.get('schedule').events||[]).filter(e=>e.status!=='cancelled'&&!e.private).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+ const mine=(g.fns||[]).length?ev.filter(e=>g.fns.includes(e.title)):ev;
+ const list=mine.map(e=>`• ${e.title} — ${dLong(e.date)}${e.time?', '+t12(e.time):''}${e.venue?'\n   '+e.venue:''}`).join('\n');
+ const out=[['Invitation & programme',`Namaste ${g.name} ji!\nYou are warmly invited to the wedding of Er. Mehak & Er. Raghav.\n\n${list}\n\nProgramme with maps: ${site}/guest`]];
+ if(g.room)out.push(['Room details',`Namaste ${g.name} ji!\nYour stay is arranged at Aggarwal Sadan, Padampur bypass road, Sri Ganganagar.\nRoom: ${rLabel(g.room)}\nCheck-in: ${dLong(g.inD)}  ·  Check-out: ${dLong(g.outD)}\nMap: ${mapLink('Aggarwal Sadan Padampur bypass road Sri Ganganagar')}`]);
+ out.push(['Day-before reminder',`Namaste ${g.name} ji! A gentle reminder — we look forward to seeing you.\n\n${list}\n\nDetails: ${site}/guest`]);
+ return out}
 const dlg=modal($('#ov'));
 const fns=()=>[...new Set((Store.get('schedule').events||[]).map(e=>e.title))];
 const count=g=>+g.count||0;
@@ -93,6 +104,8 @@ function open(id){if(!Store.canEdit())return;cur=id;R=Store.get('rooms');const g
  const opt=DATES.map(d=>`<option value="${d}">${dShort(d)}</option>`).join('');$('#gIn').innerHTML=opt;$('#gOut').innerHTML=opt;
  $('#gIn').value=clampD(g.inD,'2026-12-10');$('#gOut').value=clampD(g.outD,'2026-12-13');
  seg($('#gRsvp'),RSVP,g.rsvp||'pending');multi($('#gFns'),fns(),g.fns||[]);
+ $('#gWaBox').style.display=id&&g.phone?'':'none';
+ if(id&&g.phone)$('#gWa').innerHTML=messages(g).map(([l,t])=>`<a class="btn ghost" href="${esc(waLink(g.phone,t))}" target="_blank" rel="noopener">${esc(l)}</a>`).join('');
  $('#del').style.visibility=id?'visible':'hidden';$('#gWarn').textContent='';dlg.open();$('#gName').focus()}
 
 // keep Rooms page in step with the guest's room

@@ -4,24 +4,29 @@ Simple, mobile-first planner for Er. Mehak & Er. Raghav's wedding (9–12 Dec 20
 Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 
 ## Pages
-- `/` Home: countdown, next events, everything at a glance
-- `/schedule` Timeline: add/edit everything, duties per function, mark done / postpone / cancel / duplicate, map links
-- `/guests` Guest families, RSVP, functions; assigning a room fills the Rooms page
-- `/rooms` Aggarwal Sadan room allotment, WhatsApp room details, printable desk list
-- `/arrivals` Who arrives when, pickup person, mark arrived
-- `/contacts` Vendors & people: call, WhatsApp, save to phone, confirmed / paid
-- `/messages` Message board, pin to top
-- `/tasks` Tasks (admins only): assign to an admin, My tasks, link to a function
+- `/` Home: countdown, search everything, at-a-glance tiles
+- `/today` Today board (now/next, arrivals, vehicles, check-ins, tasks, payments, shopping) + morning WhatsApp summary per admin
+- `/schedule` Timeline: add/edit everything, duties, mark done / postpone / cancel / duplicate, map links
+- `/guests` Guest families, RSVP, functions, room assignment (fills Rooms), WhatsApp invite / room / reminder messages
+- `/rooms` Aggarwal Sadan (10–13 Dec): allotment, desk check-in / check-out, WhatsApp room details, printable list
+- `/arrivals` Arrivals & pickups
+- `/vehicles` Vehicles & trips
+- `/food` Food headcount per function (from RSVPs + extra)
+- `/contacts` Contacts (admins only)
+- `/messages` Message board (admins only)
+- `/tasks` Tasks (admins only)
+- `/shopping` Shopping list (admins only) — costs flow into Budget
 - `/budget` Budget & payments (admins only)
+- `/shagun` Shagun & gifts register (admins only)
 - `/admins` Add or remove admins
-- `/guest` Public programme page for guests (schedule + maps, no phone numbers)
+- `/guest` Public programme page for guests
 - `/debug` Diagnostics if saving fails
 
 ## Who can do what
 - **Login is optional.** Without signing in the app is in view mode.
 - **Admins** can edit everything and see Tasks. Owners (permanent): cgoyal200@gmail.com, nandinigoyal000@gmail.com, iamraghavgoyal@gmail.com.
 - More admins are added on the **Admins** page (stored in Firestore `config/admins`). No code change needed.
-- Everyone else (signed in or not) is **view only**: no Tasks, no Budget, no editing, no posting.
+- Everyone else (signed in or not) is **view only** and never receives sensitive data: phone numbers and notes are kept in separate admin-only documents (`<section>__p`); Contacts, Messages, Tasks, Shopping, Budget and Shagun are admin-only.
 - **Install:** Android/Chrome shows an "Install app" button; on iPhone use Share → Add to Home Screen.
 
 ## How saving works
