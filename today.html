@@ -75,10 +75,10 @@ function render(){
  const nxt=ev.find(e=>(e.time||'')>hm&&e.status!=='done')||(!cur?ev.find(e=>e.status!=='done'):null);
  const show=cur||nxt;
  $('#now').innerHTML=show?`<div class="now"><span class="lab"><i class="bi bi-broadcast me-1"></i>${cur?'Happening now':'Next'}</span><b>${esc(show.title)}</b><div class="text-mute">${show.time?t12(show.time)+' · ':''}${esc(show.venue||'')}</div>
-  ${(show.duties||[]).length?`<div class="small mt-2">${show.duties.map(x=>`<span class="pill">${esc(x.job+(x.who?' — '+x.who:''))}</span>`).join('')}</div>`:''}
+  ${Store.canEdit()&&(show.duties||[]).length?`<div class="small mt-2">${show.duties.map(x=>`<span class="pill">${esc(x.job+(x.who?' — '+x.who:''))}</span>`).join('')}</div>`:''}
   ${admin&&(show.nek||[]).length?`<div class="small mt-2"><b><i class="bi bi-gift"></i> Nek:</b> ${show.nek.map(x=>`<span class="pill ${x.done?'y':'w'}">${x.done?'✓ ':''}${esc(x.item)}${x.who?' — '+esc(x.who):''}${+x.amt?' · ₹'+Math.round(x.amt).toLocaleString('en-IN'):''}</span>`).join('')}</div>`:''}</div>`:'';
  const boxes=[];
- boxes.push(box('clock-history','Functions','/schedule',ev.map(e=>li(e.time?t12(e.time):'All day',esc(e.title),[e.venue,...(e.duties||[]).map(x=>x.job+(x.who?' — '+x.who:''))].filter(Boolean).map(esc).join(' · '),e.status==='done'?'done':'',qb('ev',e.id,e.status==='done'?'Done':'Mark done',e.status==='done'))),'No functions on this day.'));
+ boxes.push(box('clock-history','Functions','/schedule',ev.map(e=>li(e.time?t12(e.time):'All day',esc(e.title),[e.venue,...(Store.canEdit()?e.duties||[]:[]).map(x=>x.job+(x.who?' — '+x.who:''))].filter(Boolean).map(esc).join(' · '),e.status==='done'?'done':'',qb('ev',e.id,e.status==='done'?'Done':'Mark done',e.status==='done'))),'No functions on this day.'));
  const RS=Store.get('rooms'),rl=k=>{const v=venueOfKey(RS,k),r=roomOfKey(RS,k);return (v&&v.id!=='as'?v.name+' · ':'')+roomLabel(r)};
  const ins=Object.entries(R).filter(([,a])=>a.inD===D),outs=Object.entries(R).filter(([,a])=>a.outD===D);
  if(admin)boxes.push(box('building','Rooms','/rooms',[...ins.map(([k,a])=>li('In',`${esc(rl(k))} · ${esc(a.party||'')}`,a.status==='in'||a.status==='out'?'checked in':'not checked in yet','',qb('room',k,a.status==='in'||a.status==='out'?'In':'Check in',a.status==='in'||a.status==='out'))),
@@ -100,7 +100,7 @@ function summary(){
  const L=[`*Good morning ${nameOf(who)}!* — ${dLong(D)}`,''];
  const ev=S.filter(e=>e.date===D&&e.status!=='cancelled').sort((a,b)=>(a.time||'').localeCompare(b.time||''));
  if(ev.length){L.push('*Functions*');ev.forEach(e=>L.push(`• ${e.time?t12(e.time)+' ':''}${e.title}${e.venue?' — '+e.venue:''}`));L.push('')}
- const duties=ev.flatMap(e=>(e.duties||[]).filter(x=>x.who&&x.who.toLowerCase().includes(nm)).map(x=>`• ${e.title}: ${x.job}`));
+ const duties=ev.flatMap(e=>(Store.canEdit()?e.duties||[]:[]).filter(x=>x.who&&x.who.toLowerCase().includes(nm)).map(x=>`• ${e.title}: ${x.job}`));
  if(duties.length)L.push('*Your duties*',...duties,'');
  const mine=Tk.filter(t=>!t.done&&t.to===who&&(!t.due||t.due<=addDays(D,1)));
  if(mine.length){L.push('*Your tasks*');mine.forEach(t=>L.push(`• ${t.title}${t.due?(t.due<D?' (overdue)':t.due===D?' (today)':' (tomorrow)'):''}`));L.push('')}

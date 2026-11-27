@@ -96,7 +96,7 @@ function glance(){
 
 function find(q){q=q.toLowerCase();const out=[];const has=(...v)=>v.join(' ').toLowerCase().includes(q);const add=(page,label,title,sub)=>out.push({page,label,title,sub});
  if(Store.canEdit())Object.entries(Store.get('rooms').rooms||{}).forEach(([k,a])=>{if(has(k,a.party,a.phone,(a.guests||[]).join(' ')))add('/rooms','Room',(()=>{const RS=Store.get('rooms'),v=venueOfKey(RS,k);return roomLabel(roomOfKey(RS,k))+(v?' · '+v.name:'')})()+' · '+(a.party||''),a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'')});
- (Store.get('schedule').events||[]).forEach(e=>{if(has(e.title,e.venue,(e.duties||[]).map(d=>d.job+' '+d.who).join(' ')))add('/schedule','Function',e.title,`${+e.date.slice(8)} Dec · ${e.venue||''}`)});
+ (Store.get('schedule').events||[]).filter(e=>sideOk(e)).forEach(e=>{if(has(e.title,e.venue,(Store.canEdit()?e.duties||[]:[]).map(d=>d.job+' '+d.who).join(' ')))add('/schedule','Function',e.title,`${+e.date.slice(8)} Dec · ${e.venue||''}`)});
  if(Store.canEdit())(Store.get('checklists').lists||[]).forEach(l=>{if(has(l.name,(l.items||[]).map(i=>i.text).join(' ')))add('/checklists','Checklist',l.name,`${(l.items||[]).length} items`)});
  if(Store.canEdit()){
   (Store.get('contacts').items||[]).forEach(c=>{if(has(c.name,c.role,c.phone,c.notes))add('/contacts','Contact',c.name,[c.role,c.phone].filter(Boolean).join(' · '))});

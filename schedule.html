@@ -134,8 +134,8 @@ function render(){
    <div class="ecard"><b>${esc(e.title)}</b>
     ${e.venue?`<div class="v">${esc(e.venue)} <a class="fw-semibold text-nowrap" href="${esc(mapLink(e.venue))}" target="_blank" rel="noopener"><i class="bi bi-geo-alt-fill"></i> Map</a></div>`:''}
     <div>${st!=='planned'?`<span class="pill ${st==='done'?'y':st==='cancelled'?'':'n'}">${STATUS.find(s=>s[0]===st)[1]}</span>`:''}${e.dress?`<span class="pill w">Dress: ${esc(e.dress)}</span>`:''}${e.side==='groom'?'<span class="pill side-g">Groom\'s side</span>':e.side==='bride'?'<span class="pill side-b">Bride\'s side</span>':''}${e.private?'<span class="pill">Family only</span>':''}</div>
-    ${(e.duties||[]).length?`<ul class="duties">${e.duties.map(x=>`<li><i class="bi bi-person-check text-mute"></i> ${esc(x.job)}${x.who?` — <b class="d-inline fs-6">${esc(x.who)}</b>`:''}</li>`).join('')}</ul>`:''}
-    ${e.notes?`<div class="small mt-1" style="white-space:pre-line">${esc(e.notes)}</div>`:''}
+    ${edit&&(e.duties||[]).length?`<ul class="duties">${e.duties.map(x=>`<li><i class="bi bi-person-check text-mute"></i> ${esc(x.job)}${x.who?` — <b class="d-inline fs-6">${esc(x.who)}</b>`:''}</li>`).join('')}</ul>`:''}
+    ${edit&&e.notes?`<div class="small mt-1" style="white-space:pre-line">${esc(e.notes)}</div>`:''}
     ${edit&&(e.nek||[]).length?nekCard(e):''}
     ${edit?`<div class="ebar">
       <button type="button" class="btn ${st==='done'?'btn-success':'btn-primary'}" data-a="done" data-id="${esc(e.id)}"><i class="bi bi-check2"></i>${st==='done'?'Done':'Mark done'}</button>

@@ -12,7 +12,7 @@ const KEY = 'raghavkimehak:v3';
 // Private fields (phone numbers, notes) of public pages are stored in a separate
 // admin-only document "<section>__p", so non-admins never receive them.
 // schedule.nek = who performs each nek/rasam + shagun amounts → admins only
-const PRIVATE = { rooms: ['phone', 'notes'], schedule: ['nek'] };
+const PRIVATE = { rooms: ['phone', 'notes'], schedule: ['nek', 'duties', 'notes'] };
 const BASE = ['rooms', 'tasks', 'schedule', 'contacts', 'checklists'];
 const SECTIONS = [...BASE, ...Object.keys(PRIVATE).map(s => s + '__p')];
 export const DATA_SECTIONS = BASE;
@@ -76,7 +76,7 @@ let user = null;
 let ready = false;
 let loaded = false;          // first data from Firebase has arrived
 let waiting = new Set();
-function got(k) { if (!waiting.delete(k) || waiting.size || loaded) return; loaded = true; emit('loaded'); emit('status'); }
+function got(k) { if (!waiting.delete(k) || waiting.size || loaded) return; loaded = true; Store._tidy(); emit('loaded'); emit('status'); }
 let unsub = [];
 let timer = null;
 let saving = false;
@@ -112,6 +112,12 @@ export const Store = {
       for (const [k, r] of recs(s, d)) if (p[k]) Object.assign(r, p[k]);
     }
     return d;
+  },
+  // once everything has loaded for an admin: move any private fields still sitting in a public
+  // document (saved before they became private) into the admin-only "__p" document
+  _tidy() {
+    if (!this.canEdit() || this.mode !== 'cloud') return;
+    for (const s of Object.keys(PRIVATE)) if (this.hasPrivate(s, entry(s).data)) this.set(s, this.get(s), { silent: true });
   },
   hasPrivate(s, d) { return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
   set(s, data, opts = {}) {

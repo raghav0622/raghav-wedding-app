@@ -75,24 +75,27 @@ export function download(name, text, type = 'text/plain') {
 export const SIDES = [['both', 'Both sides'], ['groom', "Groom's side"], ['bride', "Bride's side"]];
 const SIDE_KEY = 'mr-side';
 // an admin's side is fixed by their account (set by the page shell); the super admin and visitors choose
-let forced = '';
+let forced = '', allowAll = false;      // allowAll: only the super admin may see both sides at once
 export const sideLocked = () => !!forced;
-export function setForcedSide(v) {
-  if (v === forced) return; forced = v || '';
+export function setForcedSide(v, all = false) {
+  if (v === forced && all === allowAll) return; forced = v || ''; allowAll = all;
   if (forced) { const el = document.getElementById('sideAsk'); const m = el && window.bootstrap && window.bootstrap.Modal.getInstance(el); if (m) m.hide(); }
   window.dispatchEvent(new CustomEvent('sidechange', { detail: getSide() }));
 }
 export function getSide() {
   if (forced) return forced;
-  try { const v = localStorage.getItem(SIDE_KEY); if (v) return v; } catch (e) {}
-  const m = document.cookie.match(/(?:^|;\s*)mr-side=(\w+)/); return m ? m[1] : '';
+  let v = '';
+  try { v = localStorage.getItem(SIDE_KEY) || ''; } catch (e) {}
+  if (!v) { const m = document.cookie.match(/(?:^|;\s*)mr-side=(\w+)/); v = m ? m[1] : ''; }
+  return v === 'all' && !allowAll ? '' : v;   // guests must pick groom or bride
 }
 export function setSide(v) {
   try { localStorage.setItem(SIDE_KEY, v); } catch (e) {}
   document.cookie = `${SIDE_KEY}=${v};path=/;max-age=${60 * 60 * 24 * 400};SameSite=Lax`;
   window.dispatchEvent(new CustomEvent('sidechange', { detail: v }));
 }
-export const sideOk = (e, side = getSide()) => !side || side === 'all' || !e.side || e.side === 'both' || e.side === side;
+// family-only functions are hidden from guests (admins always have a side setting or see all)
+export const sideOk = (e, side = getSide()) => (!e.private || !!forced || allowAll) && (!side || side === 'all' || !e.side || e.side === 'both' || e.side === side);
 export const sideLabel = s => s === 'groom' ? "Groom's side" : s === 'bride' ? "Bride's side" : s === 'all' ? 'Everything' : '';
 // small "Showing: Groom's side · change" button
 export const sideBadge = () => { const s = getSide();
@@ -116,7 +119,7 @@ export function askSide(force = false) {
           <button class="side-opt groom" type="button" data-side="groom"><i class="bi bi-person-hearts"></i><span><b>Groom's side</b><small>Raghav's family &amp; friends</small></span></button>
           <button class="side-opt bride" type="button" data-side="bride"><i class="bi bi-flower1"></i><span><b>Bride's side</b><small>Mehak's family &amp; friends</small></span></button>
         </div>
-        <button class="btn btn-link mt-3 text-mute" type="button" data-side="all">Show me everything</button>
+        <button class="btn btn-link mt-3 text-mute" type="button" data-side="all" data-all-only>Show me everything</button>
       </div></div></div>`;
     document.body.appendChild(el);
     el.addEventListener('click', e => {
@@ -125,7 +128,8 @@ export function askSide(force = false) {
       const m = window.bootstrap && window.bootstrap.Modal.getOrCreateInstance(el); m ? m.hide() : el.remove();
     });
   }
-  const m = window.bootstrap && window.bootstrap.Modal.getOrCreateInstance(el);
-  if (m) m.show(); else { const v = prompt("Which side are you from? Type groom or bride", 'groom'); setSide(/bride/i.test(v || '') ? 'bride' : /groom/i.test(v || '') ? 'groom' : 'all'); }
+  el.querySelector('[data-all-only]').hidden = !allowAll;
+  const m = window.bootstrap && window.bootstrap.Modal.getOrCreateInstance(el, { backdrop: 'static', keyboard: false });
+  if (m) m.show(); else { let v = ''; while (!/bride|groom/i.test(v)) v = prompt("Which side are you from? Type groom or bride", 'groom') || ''; setSide(/bride/i.test(v) ? 'bride' : 'groom'); }
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-side-pick]')) askSide(true); });

@@ -154,7 +154,8 @@ const fmt = iso => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month
 let wasSaving = false;
 function status() {
   const cloud = Store.mode === 'cloud', u = Store.user(), edit = Store.canEdit();
-  setForcedSide(cloud && u && edit ? adminSide(u.email) : '');
+  const adm = cloud && u && edit;
+  setForcedSide(adm ? adminSide(u.email) : '', adm && !adminSide(u.email));
   document.body.classList.toggle('viewonly', !edit);
   document.body.classList.toggle('can-edit', edit);
   $('#auth').hidden = !cloud;   // also hidden while loading
