@@ -1,111 +1,67 @@
 rules_version = '2';
 // Paste into Firebase console → Firestore Database → Rules → Publish.
 //
-// Who can see what
-// - Everyone (signed in or not): the public programme (schedule = joint, schedule_g / schedule_b = each side's) and messages.
-//   A side's admins can't read the other side's programme (schedule_g / schedule_b).
-//   Family-only functions, nek/shagun, duties and notes are NOT in the public programme.
-// - Admins: everything joint — joint functions' private details, the admins list.
-// - Activity log (log, log_g, log_b): read by the super admin only; admins' changes are added to it.
-// - Groom's side admins only: Aggarwal Sadan rooms (rooms), groom checklists, groom contacts, groom functions' private details,
-//   groom activity log (log_g).
-// - Bride's side admins only: bride rooms (rooms_b), bride checklists, bride contacts, bride functions' private details,
-//   bride activity log (log_b).
-// - Super admin: both sides.
-// - Only admins can change anything, and only on the side(s) they can see.
-//
-// Keep in step with OWNERS / SUPER_ADMIN / BRIDE_ADMINS in assets/store.js.
-// Admins added on the app's Admins page (config/admins) are groom's side.
+// Every signed-in person has a role: 'super', 'groom', 'bride' or none (= viewer).
+// Owners are fixed below; other admins come from the app's Admins page (config/admins → roles).
+// The app checks the same roles itself — these rules make sure nobody can get round the app.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function email() { return request.auth.token.email.lower(); }
-    function owner() {
-      return signedIn() && email() in [
-        'cgoyal200@gmail.com',
-        'nandinigoyal000@gmail.com',
-        'iamraghavgoyal@gmail.com',
-        'mehakmitruka@gmail.com'
-      ];
-    }
-    function admin() {
-      return owner() || (signedIn()
-        && exists(/databases/$(database)/documents/config/admins)
-        && email() in get(/databases/$(database)/documents/config/admins).data.emails);
-    }
-    function superAdmin() { return signedIn() && email() == 'iamraghavgoyal@gmail.com'; }
-    function brideAdmin() { return signedIn() && email() in ['mehakmitruka@gmail.com']; }
-    function groomSide() { return admin() && !brideAdmin(); }        // includes the super admin
-    function brideSide() { return brideAdmin() || superAdmin(); }
 
-    function brideOnly(s) { return s in ['rooms_b', 'rooms_b__p', 'checklists_b', 'checklists_b__p', 'contacts_b', 'contacts_b__p', 'schedule__pb']; }
-    function groomOnly(s) { return s in ['rooms', 'rooms__p', 'checklists', 'checklists__p', 'contacts', 'contacts__p', 'schedule__pg']; }
-    // the only documents anyone may read without being an admin
-    function isPublic(s) { return s == 'schedule'; }
-    function canRead(s) {
-      return brideOnly(s) ? brideSide()
-           : groomOnly(s) ? groomSide()
-           : isPublic(s) || admin();
+    function role() {
+      let owners = {
+        'iamraghavgoyal@gmail.com': 'super',
+        'cgoyal200@gmail.com': 'groom',
+        'nandinigoyal000@gmail.com': 'groom',
+        'mehakmitruka@gmail.com': 'bride'
+      };
+      let cfg = /databases/$(database)/documents/config/admins;
+      let me = request.auth == null ? '' : request.auth.token.email.lower();
+      return me == '' ? ''
+        : me in owners ? owners[me]
+        : exists(cfg) ? get(cfg).data.get('roles', {}).get(me, '') : '';
+    }
+    function isAdmin() { return role() != ''; }
+    function isSuper() { return role() == 'super'; }
+
+    // which side a document belongs to
+    function sideOf(doc) {
+      return doc in ['rooms', 'rooms__p', 'checklists', 'checklists__p', 'contacts', 'contacts__p', 'schedule_g', 'schedule__pg'] ? 'groom'
+           : doc in ['rooms_b', 'rooms_b__p', 'checklists_b', 'checklists_b__p', 'contacts_b', 'contacts_b__p', 'schedule_b', 'schedule__pb'] ? 'bride'
+           : 'joint';
+    }
+    // admins see joint things and their own side; the super admin sees both sides
+    function adminSees(doc) { return isAdmin() && (sideOf(doc) == 'joint' || isSuper() || role() == sideOf(doc)); }
+
+    match /planner/{doc} {
+      // guests (not admins) may read the programme: joint + both sides' (they pick their side in the app)
+      allow read: if adminSees(doc) || (!isAdmin() && doc in ['schedule', 'schedule_g', 'schedule_b']);
+      allow write: if adminSees(doc);
     }
 
+    // admin list: admins read it, only the super admin changes it
     match /config/admins {
-      allow read: if admin();
-      allow write: if admin() && request.resource.data.emails is list;
-    }
-    // the programme, split by side. Guests read all of it (they choose their side themselves);
-    // a side's admins never receive the other side's functions.
-    function groomOnlyAdmin() { return groomSide() && !superAdmin(); }
-    match /planner/schedule_g {
-      allow read: if !brideAdmin();
-      allow write: if groomSide();
-    }
-    match /planner/schedule_b {
-      allow read: if !groomOnlyAdmin();
-      allow write: if brideSide();
-    }
-    match /planner/{section} {
-      allow read: if section != 'schedule_g' && section != 'schedule_b' && canRead(section);
-      allow write: if section != 'schedule_g' && section != 'schedule_b' && admin() && canRead(section);
+      allow read: if isAdmin();
+      allow write: if isSuper();
     }
 
-    function validLog() {
-      return request.resource.data.uid == request.auth.uid
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 600;
-    }
-    // activity log: only the super admin can read it. Admins add entries as they make changes; nobody can edit them;
-    // only the super admin can remove (used once, to move old room/checklist entries into the side logs below)
-    match /log/{id} {
-      allow read: if superAdmin();
-      allow create: if admin() && validLog();
-      allow update: if false;
-      allow delete: if superAdmin();
-    }
-    match /log_g/{id} {
-      allow read: if superAdmin();
-      allow create: if groomSide() && validLog();
-      allow update, delete: if false;
-    }
-    match /log_b/{id} {
-      allow read: if superAdmin();
-      allow create: if brideSide() && validLog();
-      allow update, delete: if false;
+    // activity log: admins add entries, only the super admin reads them; nobody edits
+    match /{col}/{id} {
+      allow read, delete: if col in ['log', 'log_g', 'log_b'] && isSuper();
+      allow create: if col in ['log', 'log_g', 'log_b'] && isAdmin()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 600;
     }
 
-    // messages are announcements shown on Home, each for 'both' sides, 'groom' or 'bride'.
-    // Admins can only post / pin / delete for their own side (or both).
-    function sideOk(side) { return side == 'both' || (side == 'groom' && groomSide()) || (side == 'bride' && brideSide()); }
+    // messages: everyone reads; admins post / pin / delete for 'both' or their own side
+    function msgSideOk(side) { return side == 'both' || isSuper() || role() == side; }
     match /messages/{id} {
       allow read: if true;
-      allow create: if admin()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 2000
-        && sideOk(request.resource.data.get('side', 'both'));
-      allow update: if admin() && sideOk(resource.data.get('side', 'both'))
+      allow create: if isAdmin() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+        && msgSideOk(request.resource.data.get('side', 'both'));
+      allow update: if isAdmin() && msgSideOk(resource.data.get('side', 'both'))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned']);
-      allow delete: if admin() && sideOk(resource.data.get('side', 'both'));
+      allow delete: if isAdmin() && msgSideOk(resource.data.get('side', 'both'));
     }
-    // everything else: closed
   }
 }

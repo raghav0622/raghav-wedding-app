@@ -37,7 +37,14 @@ export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamr
 // see bride's-side functions; every other admin (incl. ones added later) is groom's side.
 export const SUPER_ADMIN = 'iamraghavgoyal@gmail.com';
 export const BRIDE_ADMINS = ['mehakmitruka@gmail.com'];
-export const adminSide = email => { email = (email || '').toLowerCase(); return email === SUPER_ADMIN ? '' : BRIDE_ADMINS.includes(email) ? 'bride' : 'groom'; };
+// Admin roles live in the app, not only in the database rules: permanent owners here, plus admins added on the
+// Admins page (config/admins → roles: { email: 'groom' | 'bride' }). The app checks these itself and remembers them
+// on the phone; the database rules check the same list so nobody can get around the app.
+export const OWNER_ROLES = { 'cgoyal200@gmail.com': 'groom', 'nandinigoyal000@gmail.com': 'groom', 'iamraghavgoyal@gmail.com': 'super', 'mehakmitruka@gmail.com': 'bride' };
+let extraRoles = {};        // filled from config/admins (and the phone's saved copy)
+export const roleOf = email => { email = (email || '').toLowerCase(); return OWNER_ROLES[email] || extraRoles[email] || ''; };
+// '' = super admin (both sides); otherwise 'groom' / 'bride'
+export const adminSide = email => { const r = roleOf(email); return r === 'super' ? '' : r === 'bride' ? 'bride' : 'groom'; };
 // documents only one side may read (must match firestore.rules)
 export const BRIDE_ONLY = s => /^(rooms|checklists|contacts)_b(__p)?$/.test(s) || s === 'schedule__pb';
 export const GROOM_ONLY = s => /^(rooms|checklists|contacts)(__p)?$/.test(s) || s === 'schedule__pg';
@@ -85,7 +92,10 @@ const emit = (ev, d) => (listeners[ev] || []).forEach(f => f(d));
 
 function readCache() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
 function writeCache() { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) {} }
-let cache = readCache();   // { [section]: { data, rev, dirty, updatedAt, updatedBy }, _messages, _admins }
+let cache = readCache();
+// admin roles saved on this phone, so the app knows who is who straight away (before the database answers)
+function setRoles(r) { extraRoles = { ...(r || {}) }; cache._roles = extraRoles; }
+setRoles(cache._roles || Object.fromEntries((cache._admins || []).map(e => [e, 'groom'])));   // { [section]: { data, rev, dirty, updatedAt, updatedBy }, _messages, _admins }
 const entry = s => (cache[s] ||= { data: fresh(s), rev: 0, dirty: false });
 
 let fb = null;             // { db, auth, fs, au }
@@ -266,8 +276,9 @@ export const Store = {
   loaded() { return loaded || this.mode === 'local' || this.mode === 'offline'; },
   canSync() { return this.mode === 'cloud' && !!user; },
   canEdit() { const u = this.user(); return this.mode === 'local' || (!!u && this.admins().includes((u.email || '').toLowerCase())); },
-  admins() { return [...new Set([...OWNERS, ...(cache._admins || [])])]; },
-  extraAdmins() { return (cache._admins || []).filter(e => !OWNERS.includes(e)); },
+  admins() { return [...new Set([...OWNERS, ...Object.keys(extraRoles)])]; },
+  extraAdmins() { return Object.keys(extraRoles).filter(e => !OWNERS.includes(e)).sort(); },
+  roleOf(email) { return roleOf(email); },
   who() { const u = this.user(); return u ? (u.displayName || u.email) : 'Me'; },
   lastSaved() {
     const e = SECTIONS.map(s => cache[s]).filter(x => x?.updatedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
@@ -312,16 +323,20 @@ export const Store = {
     const { fs, db } = fb;
     // admins list first (decides what this person may read). Public parts are readable without signing in.
     cache._log = [];
-    if (!u) { cache._admins = []; for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
+    if (!u) { setRoles({}); for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
     else await new Promise(res => {
       let first = true;
       unsub.push(fs.onSnapshot(fs.doc(db, 'config', 'admins'), snap => {
-        cache._admins = snap.exists() ? (snap.data().emails || []) : [];
+        const d = snap.exists() ? snap.data() : {};
+        // older list (emails only) = groom's side; the super admin saves it in the new form once
+        const roles = d.roles || Object.fromEntries((d.emails || []).map(e => [e, 'groom']));
+        setRoles(roles);
+        if (snap.exists() && !d.roles && (d.emails || []).length && this.isSuper()) this.setAdmins(roles).catch(() => {});
         writeCache(); emit('status'); emit('change');
         if (first) { first = false; res(); }
       }, err => {
         // only admins may read the admins list: anyone else is simply not an admin
-        if (err && err.code === 'permission-denied') { cache._admins = []; writeCache(); emit('status'); emit('change'); }
+        if (err && err.code === 'permission-denied') { setRoles({}); writeCache(); emit('status'); emit('change'); }
         else fail(err);
         if (first) { first = false; res(); }
       }));
@@ -453,13 +468,22 @@ export const Store = {
   },
 
   // ---- admins ----
-  async setAdmins(list) {
+  // roles: { email: 'groom' | 'bride' } for the admins added here (owners are fixed). Super admin only.
+  async setAdmins(roles) {
     if (this.mode !== 'local') await authReady;
-    if (!this.canEdit()) throw new Error('Only admins can change admins');
-    const clean = [...new Set(list.map(e => e.trim().toLowerCase()).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))].filter(e => !OWNERS.includes(e));
-    { const old = this.extraAdmins(); this.log('admins', [...clean.filter(e => !old.includes(e)).map(e => `made ${e} an admin`), ...old.filter(e => !clean.includes(e)).map(e => `removed ${e} as admin`)]); }
-    if (this.canSync()) { const { fs, db } = fb; await fs.setDoc(fs.doc(db, 'config', 'admins'), { emails: clean, updatedBy: this.who(), updatedAt: new Date().toISOString() }); }
-    cache._admins = clean; writeCache(); emit('change'); emit('status');
+    if (!this.isSuper()) throw new Error('Only the super admin can change admins');
+    const clean = {};
+    for (const [e0, r] of Object.entries(roles || {})) {
+      const e = e0.trim().toLowerCase();
+      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && !OWNERS.includes(e) && (r === 'groom' || r === 'bride')) clean[e] = r;
+    }
+    const old = { ...extraRoles }, S = { groom: "groom's side", bride: "bride's side" };
+    this.log('admins', [
+      ...Object.keys(clean).filter(e => !old[e]).map(e => `made ${e} an admin (${S[clean[e]]})`),
+      ...Object.keys(clean).filter(e => old[e] && old[e] !== clean[e]).map(e => `moved ${e} to the ${S[clean[e]]}`),
+      ...Object.keys(old).filter(e => !clean[e]).map(e => `removed ${e} as admin`)]);
+    if (this.canSync()) { const { fs, db } = fb; await fs.setDoc(fs.doc(db, 'config', 'admins'), { roles: clean, emails: Object.keys(clean), updatedBy: this.who(), updatedAt: new Date().toISOString() }); }
+    setRoles(clean); writeCache(); emit('change'); emit('status');
   },
 
   // ---- activity log: who did what, in plain words (admins only) ----

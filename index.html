@@ -75,8 +75,11 @@ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{show
 const target=new Date('2026-12-12T00:00:00+05:30');
 function tick(){const s=Math.max(0,(target-new Date())/1000);
  if(!s){$('#count').innerHTML='<div class="col-12"><div class="stat"><b>Today!</b><span>Shubh vivah</span></div></div>';return}
- stats($('#count'),[[Math.floor(s/86400),'days to go'],[Math.floor(s%86400/3600),'hours'],[Math.floor(s%3600/60),'minutes']])}
-tick();setInterval(tick,30000);
+ const v=[Math.floor(s/86400),Math.floor(s%86400/3600),Math.floor(s%3600/60),Math.floor(s%60)];
+ const el=$('#count'),bs=el.querySelectorAll('.stat b');
+ if(bs.length!==4)stats(el,[[v[0],'days to go'],[v[1],'hours'],[v[2],'minutes'],[v[3],'seconds']]);
+ else v.forEach((n,i)=>{const t=i?String(n).padStart(2,'0'):String(n);if(bs[i].textContent!==t){bs[i].textContent=t;if(i===3){bs[i].classList.remove('tickp');void bs[i].offsetWidth;bs[i].classList.add('tickp')}}})}
+tick();setInterval(tick,1000);
 
 function events(){$('#sideH').innerHTML=sideBadge();const ev=(Store.get('schedule').events||[]).filter(e=>sideOk(e)&&e.date>=today&&e.status!=='cancelled'&&e.status!=='done').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).slice(0,6);
  $('#events').innerHTML=ev.length?ev.map(e=>`<a class="list-group-item list-group-item-action row-item" href="/schedule">

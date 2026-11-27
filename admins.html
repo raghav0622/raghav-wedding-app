@@ -29,7 +29,16 @@
   <div class="card p-3 mb-4">
     <h2 class="h4">Who can edit</h2>
     <div class="list-group mb-3" id="list"></div>
-    <form class="d-flex gap-2" id="add" autocomplete="off"><input id="em" class="form-control" type="email" inputmode="email" placeholder="name@gmail.com" aria-label="Gmail address to make admin" required><button class="btn btn-primary text-nowrap" type="submit"><i class="bi bi-person-plus"></i>Add</button></form>
+    <form id="add" autocomplete="off" class="super-only-form">
+      <label class="form-label fw-bold" for="em">Add an admin</label>
+      <input id="em" class="form-control mb-2" type="email" inputmode="email" placeholder="name@gmail.com" aria-label="Gmail address to make admin" required>
+      <span class="small fw-bold d-block mb-1" id="sideLbl">Which side? <span class="text-danger">*</span></span>
+      <div class="d-flex flex-wrap gap-2 mb-2" role="radiogroup" aria-labelledby="sideLbl" id="newSide">
+        <button type="button" class="side-pick" role="radio" aria-checked="false" data-ns="groom"><i class="bi bi-person-hearts"></i>Groom's side</button>
+        <button type="button" class="side-pick" role="radio" aria-checked="false" data-ns="bride"><i class="bi bi-flower1"></i>Bride's side</button>
+      </div>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-person-plus"></i>Add admin</button>
+    </form>
     <p class="small text-mute mt-2 mb-0" id="msg">Changes apply straight away. Owners can't be removed.</p>
   </div>
   <div class="card p-3 mb-4" id="seedCard" hidden>
@@ -51,17 +60,29 @@
   </div>
 </main>
 <script type="module">
-import { Store, OWNERS, DATA_SECTIONS, adminSide } from '/assets/store.js';
+import { Store, OWNERS, DATA_SECTIONS, adminSide, roleOf } from '/assets/store.js';
 import { ask, undoMark } from '/assets/shell.js';
 import { $, esc, download, today, nameOf, busy, sideOk } from '/assets/ui.js';
 const sidePill=e=>{const s=adminSide(e);return s==='bride'?'<span class="pill side-b">Bride\'s side</span>':s==='groom'?'<span class="pill side-g">Groom\'s side</span>':'<span class="pill y">Super admin · both sides</span>'};
 import { venueOfKey, roomOfKey, roomLabel } from '/assets/venues.js';
 function render(){
+ const sup=Store.isSuper();
  $('#list').innerHTML=OWNERS.map(e=>`<div class="list-group-item row-item"><i class="bi bi-shield-fill-check" style="color:var(--leaf)"></i><div class="grow"><span class="t" style="font-size:15px">${esc(nameOf(e))}</span><span class="m">${esc(e)}</span></div>${sidePill(e)}</div>`).join('')+
-  Store.extraAdmins().map(e=>`<div class="list-group-item row-item"><i class="bi bi-person-check"></i><div class="grow"><span class="t" style="font-size:15px">${esc(nameOf(e))}</span><span class="m">${esc(e)}</span></div>${sidePill(e)}<button class="btn btn-outline-danger btn-sm" type="button" data-r="${esc(e)}">Remove</button></div>`).join('')}
-async function setList(list){$('#msg').textContent='Saving…';try{await Store.setAdmins(list);$('#msg').textContent='Updated.'}catch(e){$('#msg').textContent='Could not update: '+(e.code||e.message)}}
-$('#add').addEventListener('submit',e=>{e.preventDefault();const v=$('#em').value.trim().toLowerCase();if(!v)return;if(Store.admins().includes(v)){$('#msg').textContent='Already an admin.';return}busy($('#add button'),async()=>{await setList([...Store.extraAdmins(),v]);$('#em').value=''})});
-document.addEventListener('click',async e=>{const r=e.target.closest('[data-r]');if(!r)return;if(await ask(`Remove ${r.dataset.r} as admin? They will become view-only.`,'Remove'))await setList(Store.extraAdmins().filter(x=>x!==r.dataset.r))});
+  Store.extraAdmins().map(e=>`<div class="list-group-item row-item"><i class="bi bi-person-check"></i><div class="grow"><span class="t" style="font-size:15px">${esc(nameOf(e))}</span><span class="m">${esc(e)}</span></div>${sidePill(e)}${sup?`<button class="btn btn-light border btn-sm" type="button" data-sw="${esc(e)}" title="Move to the other side"><i class="bi bi-arrow-left-right"></i></button><button class="btn btn-outline-danger btn-sm" type="button" data-r="${esc(e)}">Remove</button>`:''}</div>`).join('');
+ $('#add').hidden=!sup;
+ $('#msg').textContent=sup?($('#msg').dataset.t||'Changes apply straight away. Owners can\'t be removed.'):'Only Raghav (super admin) can add or remove admins.';}
+let newSide='';
+$('#newSide').addEventListener('click',e=>{const b=e.target.closest('[data-ns]');if(!b)return;newSide=b.dataset.ns;$('#newSide').querySelectorAll('[data-ns]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',String(x===b))})});
+const roles=()=>Object.fromEntries(Store.extraAdmins().map(e=>[e,roleOf(e)]));
+async function setList(r){const m=$('#msg');m.dataset.t='Saving…';m.textContent='Saving…';try{await Store.setAdmins(r);m.dataset.t='Updated.'}catch(e){m.dataset.t='Could not update: '+(e.code||e.message)}m.textContent=m.dataset.t}
+$('#add').addEventListener('submit',e=>{e.preventDefault();const v=$('#em').value.trim().toLowerCase();if(!v)return;
+ if(Store.admins().includes(v)){$('#msg').textContent='Already an admin.';return}
+ if(!newSide){$('#msg').textContent='Pick Groom\'s side or Bride\'s side first.';$('#newSide').classList.add('shake');setTimeout(()=>$('#newSide').classList.remove('shake'),500);return}
+ busy($('#add button[type=submit]'),async()=>{await setList({...roles(),[v]:newSide});$('#em').value='';newSide='';$('#newSide').querySelectorAll('[data-ns]').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-checked','false')})})});
+document.addEventListener('click',async e=>{
+ const w=e.target.closest('[data-sw]');
+ if(w){const em=w.dataset.sw,to=roleOf(em)==='bride'?'groom':'bride';if(await ask(`Move ${em} to the ${to==='bride'?"bride's":"groom's"} side? They will then see only that side's rooms, checklists, contacts and functions.`,'Move'))await setList({...roles(),[em]:to});return}
+ const r=e.target.closest('[data-r]');if(!r)return;if(await ask(`Remove ${r.dataset.r} as admin? They will become view-only.`,'Remove')){const x=roles();delete x[r.dataset.r];await setList(x)}});
 const LABEL={rooms:"Rooms (groom's side)",rooms_b:"Rooms (bride's side)",schedule:'Schedule',contacts:"Contacts (groom's side)",contacts_b:"Contacts (bride's side)",checklists:"Checklists (groom's side)",checklists_b:"Checklists (bride's side)"};
 const SHEET={rooms:'Rooms groom',rooms_b:'Rooms bride',schedule:'Schedule',contacts:'Contacts groom',contacts_b:'Contacts bride',checklists:'Checklists groom',checklists_b:'Checklists bride'};
 function allData(){const d={exportedAt:new Date().toISOString(),by:Store.email()};DATA_SECTIONS.forEach(s=>d[s]=Store.get(s,true));d.messages=Store.messages();return d}
