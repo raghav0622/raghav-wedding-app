@@ -8,6 +8,7 @@ Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 - `/schedule` Timeline of events (admins add/edit)
 - `/rooms` Aggarwal Sadan room allotment
 - `/tasks` Task list (admins only)
+- `/contacts` Important contacts (tap to call / WhatsApp)
 - `/messages` Message board (posts go up instantly)
 - `/admins` Add or remove admins
 

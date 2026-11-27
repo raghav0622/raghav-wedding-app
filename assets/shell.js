@@ -8,6 +8,7 @@ const PAGES = [
   { href: '/schedule', label: 'Schedule' },
   { href: '/rooms', label: 'Aggarwal Sadan Rooms' },
   { href: '/tasks', label: 'Tasks', admin: true },
+  { href: '/contacts', label: 'Contacts' },
   { href: '/messages', label: 'Messages' },
   { href: '/admins', label: 'Admins', admin: true },
 ];

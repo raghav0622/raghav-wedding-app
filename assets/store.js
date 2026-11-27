@@ -7,7 +7,7 @@ import { firebaseConfig } from './firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const KEY = 'raghavkimehak:v2';
-const SECTIONS = ['rooms', 'tasks', 'schedule'];
+const SECTIONS = ['rooms', 'tasks', 'schedule', 'contacts'];
 // Admins can change everything and see Tasks. Everyone else who signs in can only view.
 // OWNERS are permanent admins (also hard-coded in firestore.rules).
 // More admins are added from the Admins page and stored in Firestore at config/admins.
@@ -17,6 +17,7 @@ const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7
 const DEFAULTS = {
   rooms: () => ({ rooms: {}, cap: {} }),
   tasks: () => ({ items: [] }),
+  contacts: () => ({ items: [] }),
   schedule: () => ({ events: [
     { id: id(), date: '2026-12-09', time: '', title: 'Haldi', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },
     { id: id(), date: '2026-12-10', time: '', title: 'Baan', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },
