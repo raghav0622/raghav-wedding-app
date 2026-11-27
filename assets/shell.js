@@ -50,7 +50,7 @@ nav.innerHTML = `<div class="container-fluid px-3 gap-2 flex-nowrap">
     <span class="sync-dot off" id="dot"></span><span class="sync-msg" id="syncMsg" aria-live="polite"></span>
     <button class="btn btn-gold btn-sm" id="retry" type="button" hidden>Retry</button>
     <button class="btn btn-outline-light btn-nav d-none d-lg-inline-flex" id="install" type="button" hidden><i class="bi bi-download"></i>Install</button>
-    <div class="user-wrap"><button class="user-chip" id="who" type="button" hidden aria-haspopup="menu" aria-expanded="false"></button>
+    <div class="user-wrap"><button class="user-chip" id="userChip" type="button" hidden aria-haspopup="menu" aria-expanded="false"></button>
       <div class="user-menu" id="umenu" role="menu" hidden></div></div>
     <button class="btn btn-outline-light btn-nav" id="auth" type="button"><i class="bi bi-google"></i><span>Sign in</span></button>
   </div></div>`;
@@ -144,10 +144,14 @@ export function ask(text, yes) {
     const m = window.bootstrap ? window.bootstrap.Modal.getOrCreateInstance(dlg) : null;
     if (!m) { res(confirm(text)); return; }
     let v = false;
-    const finish = () => { dlg.removeEventListener('hidden.bs.modal', finish); res(v); };
-    dlg.addEventListener('hidden.bs.modal', finish);
-    dlg.querySelector('#askYes').onclick = () => { v = true; m.hide(); };
-    dlg.querySelector('#askNo').onclick = () => { v = false; m.hide(); };
+    // a tap or Esc while the sheet is still sliding in would be ignored by Bootstrap: wait for it to finish
+    let up = false; dlg.addEventListener('shown.bs.modal', () => { up = true; }, { once: true });
+    const hide = () => up ? m.hide() : dlg.addEventListener('shown.bs.modal', () => m.hide(), { once: true });
+    const esc = e => { if (e.key === 'Escape') { v = false; hide(); } };   // Esc = Cancel, wherever the focus is
+    const finish = () => { dlg.removeEventListener('hidden.bs.modal', finish); document.removeEventListener('keydown', esc); res(v); };
+    dlg.addEventListener('hidden.bs.modal', finish); document.addEventListener('keydown', esc);
+    dlg.querySelector('#askYes').onclick = () => { v = true; hide(); };
+    dlg.querySelector('#askNo').onclick = () => { v = false; hide(); };
     m.show();
   });
 }
@@ -413,7 +417,7 @@ Store.init();
 
 // ---------- who is signed in (chip in the top bar) ----------
 function drawWho(u, edit) {
-  const el = $('#who'); if (!el) return;
+  const el = $('#userChip'); if (!el) return;
   if (!u) { el.hidden = true; el.innerHTML = ''; return; }
   const name = (u.displayName || u.email || '').split(/[ @]/)[0];
   const side = adminSide(u.email);
@@ -463,7 +467,7 @@ Store.on('status', () => {
 
 // user menu (tap the chip)
 {
-  const chip = $('#who'), menu = $('#umenu');
+  const chip = $('#userChip'), menu = $('#umenu');
   const close = () => { menu.hidden = true; menu.classList.remove('show'); chip.setAttribute('aria-expanded', 'false'); };
   chip.addEventListener('click', e => { e.stopPropagation(); if (!menu.hidden) return close(); menu.hidden = false; requestAnimationFrame(() => menu.classList.add('show')); chip.setAttribute('aria-expanded', 'true'); });
   menu.addEventListener('click', e => {
