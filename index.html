@@ -3,125 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mehak & Raghav · Wedding planner</title>
+<script>document.documentElement.dataset.bsTheme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
-<title>Wedding Planner · #RAGHAVKIMEHAK</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.css" rel="stylesheet">
 <link rel="stylesheet" href="/assets/app.css">
-<style>
-.count{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px;max-width:420px}
-.count div{background:#ffffff12;border:1px solid #ffffff22;border-radius:12px;padding:10px 16px;}
-.count b{display:block;font:400 clamp(30px,6vw,44px)/1 "Rozha One",serif;color:#ffc94a}
-.count span{font-size:14px;color:#e9c9d9}
-.events{list-style:none;margin:0;padding:0;display:grid;gap:2px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.events li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:14px;padding:14px 16px;background:var(--card)}
-.events li.past{opacity:.5}
-.events .d{font:400 22px/1.1 "Rozha One",serif;white-space:nowrap}
-.events .d small{display:block;font:500 14px Mukta,sans-serif;color:var(--mute)}
-.events .n{font-weight:700;font-size:18px}
-.events .v{color:var(--mute);font-size:15px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(18px,3vw,36px)}
-.card{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--mariT)}
-.card .big{font:400 40px/1 "Rozha One",serif}
-.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
-.mini span{display:block;font-size:14px;color:var(--mute)}
-.glance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.gl{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card)}
-.gl b{display:block;font:400 30px/1.1 "Rozha One",serif}
-.gl span{font-size:14px;color:var(--mute)}
-.gl em{display:block;font-style:normal;font-weight:700;font-size:15px;margin-bottom:2px}
-</style>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js" defer></script>
 </head>
 <body>
-<header class="band top">
-  <h1>Er. Mehak &amp; Er. Raghav</h1>
-  <p class="sub">Wedding &amp; reception · Saturday 12 December 2026 · Anandam Resort, Sri Ganganagar</p>
-  <div class="count" id="count" aria-live="off"></div>
+<header class="hero photo">
+  <div class="bgphoto on" style="background-image:url('/img/couple-1.jpg')"></div>
+  <div class="bgphoto" style="background-image:url('/img/couple-2.jpg')"></div>
+  <div class="bgphoto" style="background-image:url('/img/couple-3.jpg')"></div>
+  <div class="container pb-2">
+    <p class="mb-1" style="color:var(--mari-2);font-family:'Rozha One',serif;letter-spacing:.04em">#RAGHAVKIMEHAK</p>
+    <h1>Er. Mehak &amp; Er. Raghav</h1>
+    <p class="lead">Wedding &amp; reception · Saturday 12 December 2026 · Anandam Resort, Sri Ganganagar</p>
+    <div class="row row-cols-3 g-2 mt-3 count" id="count" style="max-width:460px"></div>
+  </div>
 </header>
 
-<section class="band" style="padding-bottom:0">
-  <input id="find" type="search" placeholder="Search everything — name, room, phone, town…" aria-label="Search everything" style="max-width:640px">
-  <ul class="list" id="found" style="margin-top:10px;max-width:640px" hidden></ul>
-  <p class="note" style="margin-top:12px"><a class="btn" href="/today" style="min-height:40px">Open Today board</a></p>
-</section>
-<main class="band cols">
-  <section>
-    <h2>Coming up</h2>
-    <ol class="events" id="events"></ol>
-    <p class="note"><a href="/schedule">Full schedule →</a> · <a href="/guest">Guest programme page →</a></p>
-  </section>
-  <section>
-    <h2>At a glance</h2>
-    <div class="glance" id="glance"></div>
-    <div class="card" style="margin-top:14px;background:var(--pinkT)" id="lastMsg"></div>
-  </section>
+<main class="container page">
+  <div class="position-relative mb-4" style="max-width:680px">
+    <i class="bi bi-search position-absolute text-mute" style="left:14px;top:13px"></i>
+    <input id="find" class="form-control ps-5 shadow-sm" type="search" placeholder="Search guests, rooms, phone, town…" aria-label="Search everything">
+    <div class="list-group mt-2 shadow-sm" id="found" hidden></div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="d-flex align-items-baseline justify-content-between mb-2"><h2 class="m-0">Coming up</h2><a href="/schedule" class="small fw-semibold">Full schedule <i class="bi bi-arrow-right"></i></a></div>
+      <div class="list-group" id="events"></div>
+      <a class="btn btn-primary w-100 mt-3 d-lg-none" href="/today"><i class="bi bi-calendar-day"></i>Open Today board</a>
+    </div>
+    <div class="col-lg-5">
+      <h2 class="mb-2">At a glance</h2>
+      <div class="row row-cols-2 g-3 anim" id="glance"></div>
+      <div class="card mt-3 p-3 edit-only lift" id="lastMsg"></div>
+      <a class="btn btn-outline-secondary w-100 mt-3" href="/guest"><i class="bi bi-envelope-heart"></i>Guest programme page</a>
+    </div>
+  </div>
 </main>
 
 <script type="module">
 import { Store } from '/assets/store.js';
 import '/assets/shell.js';
+import { esc, today as todayFn, dd, t12, stats } from '/assets/ui.js';
+const today=todayFn();
+const $=s=>document.querySelector(s);
 
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const today=(d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10))(new Date());
-const day=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short'});
-const t12=t=>{const [h,m]=t.split(':').map(Number);return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`};
-function events(){const ev=(Store.get('schedule').events||[]).slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
- const up=ev.filter(e=>e.date>=today&&e.status!=='cancelled'&&e.status!=='done').slice(0,6);
- document.getElementById('events').innerHTML=up.length?up.map(e=>`<li><div class="d">${+e.date.slice(8)} Dec<small>${day(e.date)}${e.time?' · '+t12(e.time):''}</small></div><div><div class="n">${esc(e.title)}</div><div class="v">${esc(e.venue)}</div></div></li>`).join('')
-  :'<li><div></div><div class="v">Nothing scheduled ahead.</div></li>'}
+// hero photos cross-fade
+const ph=[...document.querySelectorAll('.bgphoto')];let k=0;
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{ph[k].classList.remove('on');k=(k+1)%ph.length;ph[k].classList.add('on')},6000);
+
 const target=new Date('2026-12-12T00:00:00+05:30');
-function tick(){let s=Math.max(0,(target-new Date())/1000);
- const p=[[Math.floor(s/86400),'days'],[Math.floor(s%86400/3600),'hours'],[Math.floor(s%3600/60),'mins']];
- document.getElementById('count').innerHTML=s?p.map(([b,l])=>`<div><b>${b}</b><span>${l} to go</span></div>`).join(''):'<div><b>Today!</b><span>Shubh vivah</span></div>'}
+function tick(){const s=Math.max(0,(target-new Date())/1000);
+ if(!s){$('#count').innerHTML='<div class="col-12"><div class="stat"><b>Today!</b><span>Shubh vivah</span></div></div>';return}
+ stats($('#count'),[[Math.floor(s/86400),'days to go'],[Math.floor(s%86400/3600),'hours'],[Math.floor(s%3600/60),'minutes']])}
 tick();setInterval(tick,30000);
 
-function mini(){
- const rooms=Object.values(Store.get('rooms').rooms||{}),G=Store.get('guests').items||[],A=Store.get('arrivals').items||[];
- const coming=G.filter(g=>g.rsvp==='yes');
- const tiles=[
-  ['/guests','Guests',coming.reduce((s,g)=>s+(+g.count||0),0),`people coming · ${G.filter(g=>(g.rsvp||'pending')==='pending').length} pending`],
-  ['/rooms','Aggarwal Sadan',rooms.length+' / 21','rooms allotted'],
-  ['/arrivals','Arrivals',A.filter(a=>a.date===today).length,`today · ${A.filter(a=>!a.done&&!a.pick).length} need pickup`],
-  ['/vehicles','Vehicles',(Store.get('vehicles').items||[]).filter(v=>v.date===today).length,'trips today'],
- ];
- if(Store.canEdit()){
-  const T=Store.get('tasks').items||[],B=Store.get('budget').items||[];
-  const tot=B.reduce((s,b)=>s+(+b.total||0),0),paid=B.reduce((s,b)=>s+(+b.paid||0),0);
-  tiles.push(['/tasks','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`]);
-  tiles.push(['/budget','Budget','₹'+Math.round(tot-paid).toLocaleString('en-IN'),'balance to pay']);
-  tiles.push(['/contacts','Contacts',(Store.get('contacts').items||[]).length,'saved']);
-  tiles.push(['/shopping','Shopping',(Store.get('shopping').items||[]).filter(i=>!i.done).length,'to buy']);
- }
- document.getElementById('glance').innerHTML=tiles.map(([h,t,b,s])=>`<a class="gl" href="${h}"><em>${t}</em><b>${esc(b)}</b><span>${esc(s)}</span></a>`).join('');
- const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];const L=document.getElementById('lastMsg');L.hidden=!Store.canEdit();
- L.innerHTML=`<div class="big" style="font-size:30px">Messages</div>`+(m?`<p style="margin:8px 0 4px;white-space:pre-line">${esc(m.text.length>160?m.text.slice(0,160)+'…':m.text)}</p><p class="note" style="margin:0 0 12px">${esc(m.by)}</p>`:'<p class="note">No messages yet.</p>')+'<a class="btn" href="/messages">Open board</a>'}
-// ---- search everything ----
-function find(q){q=q.toLowerCase();const out=[];const has=(...v)=>v.join(' ').toLowerCase().includes(q);
- const add=(page,label,title,sub)=>out.push({page,label,title,sub});
+function events(){const ev=(Store.get('schedule').events||[]).filter(e=>e.date>=today&&e.status!=='cancelled'&&e.status!=='done').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).slice(0,6);
+ $('#events').innerHTML=ev.length?ev.map(e=>`<a class="list-group-item list-group-item-action row-item" href="/schedule">
+  <div class="text-center flex-none" style="width:62px"><div style="font:400 26px/1 'Rozha One',serif">${dd(e.date).getDate()}</div><div class="small text-mute">${dd(e.date).toLocaleDateString('en-IN',{month:'short',weekday:'short'})}</div></div>
+  <div class="grow"><span class="t">${esc(e.title)}</span><span class="m">${e.time?t12(e.time)+' · ':''}${esc(e.venue||'')}</span></div><i class="bi bi-chevron-right text-mute"></i></a>`).join('')
+  :'<div class="list-group-item empty">Nothing scheduled ahead.</div>'}
+
+function glance(){
+ const R=Object.values(Store.get('rooms').rooms||{}),G=Store.get('guests').items||[],C=Store.get('checklists').lists||[];
+ const coming=G.filter(g=>g.rsvp==='yes').reduce((s,g)=>s+(+g.count||0),0);
+ const ci=C.flatMap(l=>l.items||[]);
+ const tiles=[['/guests','people','Guests',coming,`coming · ${G.filter(g=>(g.rsvp||'pending')==='pending').length} pending`],
+  ['/rooms','building','Rooms',R.length+' / 21','allotted'],
+  ['/checklists','ui-checks','Checklists',ci.filter(i=>i.done).length+' / '+ci.length,'ticked']];
+ if(Store.canEdit()){const T=Store.get('tasks').items||[];tiles.push(['/tasks','list-check','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`])}
+ else tiles.push(['/schedule','clock-history','Functions',(Store.get('schedule').events||[]).length,'in the programme']);
+ $('#glance').innerHTML=tiles.map(([h,i,t,b,s])=>`<div class="col"><a class="card p-3 h-100 text-decoration-none text-reset lift" href="${h}"><i class="bi bi-${i} fs-4" style="color:var(--bs-primary)"></i><div class="fw-bold mt-1">${t}</div><div style="font:400 28px/1.1 'Rozha One',serif">${esc(b)}</div><div class="small text-mute">${esc(s)}</div></a></div>`).join('');
+ const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];
+ $('#lastMsg').innerHTML=`<div class="d-flex justify-content-between align-items-baseline"><h3 class="h5 m-0" style="font-family:'Rozha One',serif">Messages</h3><a href="/messages" class="small fw-semibold">Open <i class="bi bi-arrow-right"></i></a></div>`+(m?`<p class="mt-2 mb-1" style="white-space:pre-line">${esc(m.text.length>160?m.text.slice(0,160)+'…':m.text)}</p><div class="small text-mute">${esc(m.by)}</div>`:'<p class="text-mute mt-2 mb-0">No messages yet.</p>')}
+
+function find(q){q=q.toLowerCase();const out=[];const has=(...v)=>v.join(' ').toLowerCase().includes(q);const add=(page,label,title,sub)=>out.push({page,label,title,sub});
  (Store.get('guests').items||[]).forEach(g=>{if(has(g.name,g.town,g.phone,g.notes))add('/guests','Guest',g.name,[g.town,g.count?g.count+' people':'',g.room?'Room '+g.room:''].filter(Boolean).join(' · '))});
- Object.entries(Store.get('rooms').rooms||{}).forEach(([k,a])=>{if(has(k,a.party,a.phone,(a.guests||[]).join(' ')))add('/rooms','Room',(k==='HALL'?'Hall':'Room '+k)+' · '+(a.party||''),(a.inD||'')&&`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`)});
- (Store.get('arrivals').items||[]).forEach(a=>{if(has(a.who,a.from,a.pick,a.ref,a.phone))add('/arrivals','Arrival',a.who,`${+a.date.slice(8)} Dec ${a.time||''} · ${a.from||''}`)});
- (Store.get('vehicles').items||[]).forEach(v=>{if(has(v.name,v.driver,v.from,v.to,v.notes))add('/vehicles','Trip',v.name,`${+v.date.slice(8)} Dec ${v.time||''} · ${v.from||''} → ${v.to||''}`)});
+ Object.entries(Store.get('rooms').rooms||{}).forEach(([k,a])=>{if(has(k,a.party,a.phone,(a.guests||[]).join(' ')))add('/rooms','Room',(k==='HALL'?'Hall':'Room '+k)+' · '+(a.party||''),a.inD?`${+a.inD.slice(8)}–${+a.outD.slice(8)} Dec`:'')});
  (Store.get('schedule').events||[]).forEach(e=>{if(has(e.title,e.venue,(e.duties||[]).map(d=>d.job+' '+d.who).join(' ')))add('/schedule','Function',e.title,`${+e.date.slice(8)} Dec · ${e.venue||''}`)});
+ (Store.get('checklists').lists||[]).forEach(l=>{if(has(l.name,(l.items||[]).map(i=>i.text).join(' ')))add('/checklists','Checklist',l.name,`${(l.items||[]).length} items`)});
  if(Store.canEdit()){
   (Store.get('contacts').items||[]).forEach(c=>{if(has(c.name,c.role,c.phone,c.notes))add('/contacts','Contact',c.name,[c.role,c.phone].filter(Boolean).join(' · '))});
   (Store.get('tasks').items||[]).forEach(t=>{if(has(t.title,t.who,t.fn,t.notes))add('/tasks','Task',t.title,t.done?'done':'open')});
-  (Store.get('shopping').items||[]).forEach(i=>{if(has(i.item,i.who,i.fn))add('/shopping','Shopping',i.item,i.done?'bought':'to buy')});
-  (Store.get('budget').items||[]).forEach(b=>{if(has(b.item,b.vendor,b.cat))add('/budget','Budget',b.item,b.vendor||'')});
-  (Store.get('shagun').items||[]).forEach(x=>{if(has(x.from,x.item))add('/shagun','Shagun',x.from,x.fn||'')});
  }
  return out}
-function showFind(){const q=document.getElementById('find').value.trim();const ul=document.getElementById('found');
- if(q.length<2){ul.hidden=true;return}const r=find(q);ul.hidden=false;
- ul.innerHTML=r.length?r.slice(0,30).map(x=>`<li><a class="main" href="${x.page}?q=${encodeURIComponent(q)}" style="text-decoration:none;color:inherit"><b>${esc(x.title)}</b><span class="m"><span class="pill">${esc(x.label)}</span>${esc(x.sub||'')}</span></a><span></span></li>`).join(''):'<li style="display:block;color:var(--mute)">Nothing found.</li>'}
-document.getElementById('find').addEventListener('input',showFind);
-function all(){events();mini();showFind()}
-all();Store.on('change',all);Store.on('status',mini);
+function showFind(){const q=$('#find').value.trim(),box=$('#found');if(q.length<2){box.hidden=true;return}
+ const r=find(q);box.hidden=false;
+ box.innerHTML=r.length?r.slice(0,30).map(x=>`<a class="list-group-item list-group-item-action row-item" href="${x.page}?q=${encodeURIComponent(q)}"><span class="pill">${esc(x.label)}</span><div class="grow"><span class="t">${esc(x.title)}</span><span class="m">${esc(x.sub||'')}</span></div></a>`).join(''):'<div class="list-group-item empty">Nothing found.</div>'}
+$('#find').addEventListener('input',showFind);
+function all(){events();glance();showFind()}
+all();Store.on('change',all);Store.on('status',glance);
 </script>
 </body>
 </html>

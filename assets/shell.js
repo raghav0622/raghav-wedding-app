@@ -1,144 +1,153 @@
-// Shared navigation, optional Google sign-in, autosave status, undo, install support.
-// Phones: compact top bar + bottom tab bar (5 main pages) + "More" sheet.
-// Wide screens: all links in the top bar.
+// Shared app chrome (Bootstrap 5): top navbar, phone tab bar + "More" sheet,
+// photo loading screen, NProgress, autosave status, sign-in, undo toast, install.
 // Not signed in (or not an admin) = view mode.
-// Add new pages to PAGES. `tab: true` puts it in the phone tab bar; `admin: true` hides it for view-only people.
+// Add pages to PAGES: `tab` puts it in the phone tab bar, `admin` hides it from view-only people.
 // A page whose <body> has data-admin-only is blocked for view-only people.
 import { Store } from './store.js';
 
-const I = {
-  home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  today: '<path d="M7 2v3M17 2v3M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><circle cx="12" cy="15" r="2.2"/>',
-  guests: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.6.1 4.4 2 4.9 4.8"/>',
-  rooms: '<path d="M3 20V10l9-6 9 6v10"/><path d="M8 20v-5h8v5M3 20h18"/>',
-  schedule: '<path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.4"/>',
-  more: '<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>',
-};
-const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-
 const PAGES = [
-  { href: '/', label: 'Home', tab: 'home' },
-  { href: '/today', label: 'Today', tab: 'today' },
-  { href: '/guests', label: 'Guests', tab: 'guests' },
-  { href: '/rooms', label: 'Aggarwal Sadan Rooms', short: 'Rooms', tab: 'rooms' },
-  { href: '/schedule', label: 'Schedule', tab: 'schedule' },
-  { href: '/arrivals', label: 'Arrivals' },
-  { href: '/vehicles', label: 'Vehicles' },
-  { href: '/food', label: 'Food count' },
-  { href: '/checklists', label: 'Checklists' },
-  { href: '/photos', label: 'Photo checklist' },
-  { href: '/contacts', label: 'Contacts', admin: true },
-  { href: '/messages', label: 'Messages', admin: true },
-  { href: '/tasks', label: 'Tasks', admin: true },
-  { href: '/shopping', label: 'Shopping', admin: true },
-  { href: '/budget', label: 'Budget', admin: true },
-  { href: '/shagun', label: 'Shagun', admin: true },
-  { href: '/print', label: 'Print sheets', admin: true },
-  { href: '/admins', label: 'Admins & backup', admin: true },
-  { href: '/guest', label: 'Guest programme page' },
-  { href: '/debug', label: 'Diagnostics' },
+  { href: '/', label: 'Home', icon: 'house-heart', tab: 1 },
+  { href: '/today', label: 'Today', icon: 'calendar-day', tab: 1 },
+  { href: '/schedule', label: 'Schedule', icon: 'clock-history', tab: 1 },
+  { href: '/guests', label: 'Guests', icon: 'people', tab: 1 },
+  { href: '/rooms', label: 'Aggarwal Sadan Rooms', short: 'Rooms', icon: 'building', tab: 1 },
+  { href: '/checklists', label: 'Checklists', icon: 'ui-checks' },
+  { href: '/contacts', label: 'Contacts', icon: 'person-lines-fill', admin: true },
+  { href: '/messages', label: 'Messages', icon: 'chat-heart', admin: true },
+  { href: '/tasks', label: 'Tasks', icon: 'list-check', admin: true },
+  { href: '/print', label: 'Print', icon: 'printer', admin: true },
+  { href: '/admins', label: 'Admins & backup', icon: 'shield-lock', admin: true },
+  { href: '/guest', label: 'Guest page', icon: 'envelope-heart' },
+  { href: '/debug', label: 'Diagnostics', icon: 'activity' },
 ];
+const PHOTOS = ['/img/couple-1.jpg', '/img/couple-2.jpg', '/img/couple-3.jpg'];
 let installEvt = null;
 const here = location.pathname.replace(/\.html$/, '').replace(/\/index$/, '/') || '/';
 const visible = () => PAGES.filter(p => !p.admin || Store.canEdit());
+const NP = () => window.NProgress;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ---- top bar ----
+// ---------- top navbar ----------
 const nav = document.createElement('nav');
-nav.className = 'nav';
-nav.innerHTML = '<a class="brand" href="/">#RAGHAVKIMEHAK</a><div class="links"></div>' +
-  '<div class="sync"><span id="syncMsg" aria-live="polite"></span>' +
-  '<button class="sbtn main" id="retry" type="button" hidden>Retry</button>' +
-  '<button class="sbtn" id="install" type="button" hidden>Install</button>' +
-  '<button class="sbtn" id="auth" type="button">Sign in</button></div>';
+nav.className = 'navbar navbar-dark app-nav sticky-top navbar-expand-lg';
+nav.innerHTML = `<div class="container-fluid px-3 gap-2 flex-nowrap">
+  <a class="navbar-brand me-0 me-lg-3" href="/">#RAGHAVKIMEHAK</a>
+  <ul class="navbar-nav d-none d-lg-flex flex-row flex-wrap gap-1 me-auto" id="links"></ul>
+  <div class="d-flex align-items-center gap-2 ms-auto" style="min-width:0">
+    <span class="sync-dot off" id="dot"></span><span class="sync-msg" id="syncMsg" aria-live="polite"></span>
+    <button class="btn btn-gold btn-sm" id="retry" type="button" hidden>Retry</button>
+    <button class="btn btn-outline-light btn-nav d-none d-lg-inline-flex" id="install" type="button" hidden><i class="bi bi-download"></i>Install</button>
+    <button class="btn btn-outline-light btn-nav" id="auth" type="button"><i class="bi bi-google"></i><span>Sign in</span></button>
+  </div></div>`;
 document.body.prepend(nav);
 const $ = s => nav.querySelector(s);
 
-// ---- bottom tab bar (phones) ----
+// ---------- loading screen with photos (first open of a session) ----------
+let splash = null;
+try {
+  if (!sessionStorage.getItem('mr-splash') && document.body.dataset.splash !== 'off') {
+    sessionStorage.setItem('mr-splash', '1');
+    splash = document.createElement('div'); splash.id = 'splash'; splash.setAttribute('aria-hidden', 'true');
+    splash.innerHTML = PHOTOS.map(p => `<div class="ph" style="background-image:url('${p}')"></div>`).join('') +
+      '<div class="txt"><div class="tag">#RAGHAVKIMEHAK</div><h1>Mehak &amp; Raghav</h1><div class="when">9 – 12 December 2026 · Sri Ganganagar</div><div class="bar"><i></i></div></div>';
+    document.body.prepend(splash);
+    const ph = [...splash.querySelectorAll('.ph')];
+    let k = Math.floor(Math.random() * ph.length);
+    requestAnimationFrame(() => ph[k].classList.add('on'));
+    const rot = setInterval(() => { ph[k].classList.remove('on'); k = (k + 1) % ph.length; ph[k].classList.add('on'); }, 1300);
+    const t0 = Date.now();
+    const hide = () => { if (!splash) return; clearInterval(rot); splash.classList.add('out'); const s = splash; splash = null; setTimeout(() => s.remove(), 800); };
+    splash.addEventListener('click', hide);
+    Store.on('status', () => { if (Store.ready()) setTimeout(hide, Math.max(0, (reduce ? 600 : 2400) - (Date.now() - t0))); });
+    setTimeout(hide, 4500);
+  }
+} catch (e) {}
+
+// ---------- phone tab bar + More sheet ----------
 const tabs = document.createElement('nav');
-tabs.className = 'tabbar'; tabs.setAttribute('aria-label', 'Main');
+tabs.className = 'tabbar d-lg-none'; tabs.setAttribute('aria-label', 'Main');
+tabs.style.gridTemplateColumns = 'repeat(6,1fr)';
 document.body.appendChild(tabs);
 const sheet = document.createElement('div');
-sheet.className = 'sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'More pages');
+sheet.className = 'offcanvas offcanvas-bottom more-sheet'; sheet.tabIndex = -1; sheet.id = 'more'; sheet.setAttribute('aria-label', 'More pages');
 document.body.appendChild(sheet);
-const closeSheet = () => sheet.classList.remove('on');
-sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
 function drawLinks() {
-  const links = $('.links'); links.textContent = '';
-  visible().filter(p => p.href !== '/guest' && p.href !== '/debug').forEach(p => {
-    const a = document.createElement('a');
-    a.href = p.href; a.textContent = p.label;
-    if (p.href === here) a.setAttribute('aria-current', 'page');
-    links.appendChild(a);
-  });
+  const extra = visible().filter(p => !p.tab);
+  const extraHere = extra.some(p => p.href === here);
+  $('#links').innerHTML = PAGES.filter(p => p.tab).map(p =>
+    `<li class="nav-item"><a class="nav-link${p.href === here ? ' active' : ''}" href="${p.href}"${p.href === here ? ' aria-current="page"' : ''}><i class="bi bi-${p.icon} me-1"></i>${p.label}</a></li>`).join('') +
+    `<li class="nav-item dropdown"><a class="nav-link dropdown-toggle${extraHere ? ' active' : ''}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-grid me-1"></i>More</a>
+     <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">${extra.map(p => `<li><a class="dropdown-item rounded-3 py-2${p.href === here ? ' active' : ''}" href="${p.href}"><i class="bi bi-${p.icon} me-2"></i>${p.label}</a></li>`).join('')}</ul></li>`;
   const main = PAGES.filter(p => p.tab);
   const inMore = !main.some(p => p.href === here);
-  tabs.innerHTML = main.map(p => `<a href="${p.href}" ${p.href === here ? 'aria-current="page"' : ''}>${svg(p.tab)}<span>${p.short || p.label}</span></a>`).join('') +
-    `<button type="button" id="moreBtn" ${inMore ? 'aria-current="page"' : ''}>${svg('more')}<span>More</span></button>`;
-  const rest = visible().filter(p => !p.tab);
-  sheet.innerHTML = `<div class="sheetin"><div class="grab"></div><div class="sgrid">${rest.map(p =>
-    `<a href="${p.href}" ${p.href === here ? 'aria-current="page"' : ''}>${p.label}</a>`).join('')}</div>
-    ${installEvt ? '<button class="btn" type="button" id="install2" style="width:100%;justify-content:center;margin-top:12px">Install as app</button>' : ''}
-    <p class="note" style="text-align:center">iPhone: Share → Add to Home Screen to install.</p></div>`;
-  tabs.querySelector('#moreBtn').onclick = () => sheet.classList.add('on');
+  tabs.innerHTML = main.map(p => `<a href="${p.href}" class="${p.href === here ? 'active' : ''}"${p.href === here ? ' aria-current="page"' : ''}><i class="bi bi-${p.icon}${p.href === here && p.icon !== 'clock-history' && p.icon !== 'calendar-day' ? '-fill' : ''}"></i><span>${p.short || p.label}</span></a>`).join('') +
+    `<button type="button" class="${inMore ? 'active' : ''}" data-bs-toggle="offcanvas" data-bs-target="#more" aria-controls="more"><i class="bi bi-grid${inMore ? '-fill' : ''}"></i><span>More</span></button>`;
+  sheet.innerHTML = `<div class="grab"></div><div class="offcanvas-body pt-2"><div class="more-grid">${visible().filter(p => !p.tab).map(p =>
+    `<a href="${p.href}" class="${p.href === here ? 'active' : ''}"><i class="bi bi-${p.icon}"></i>${p.label}</a>`).join('')}</div>
+    ${installEvt ? '<button class="btn btn-primary w-100 mt-3" type="button" id="install2"><i class="bi bi-download"></i>Install as app</button>' : ''}
+    <p class="text-center text-mute small mt-3 mb-0">iPhone: Share <i class="bi bi-box-arrow-up"></i> → Add to Home Screen to install.</p></div>`;
   const i2 = sheet.querySelector('#install2'); if (i2) i2.onclick = install;
 }
 
-// ---- admin-only page guard ----
+// ---------- admin-only page guard ----------
 const adminOnly = document.body.hasAttribute('data-admin-only');
 const block = document.createElement('section');
-block.className = 'band';
-block.innerHTML = '<h2>Admins only</h2><p class="note">This page is only for the family admins. Sign in with an admin Google account, or <a href="/">go to Home</a>.</p>';
+block.className = 'container page';
+block.innerHTML = '<div class="card p-4 text-center"><i class="bi bi-shield-lock display-6 text-mute"></i><h2 class="mt-2">Admins only</h2><p class="text-mute mb-3">Sign in with an admin Google account to open this page.</p><div><a class="btn btn-primary" href="/">Go to Home</a></div></div>';
 
-// ---- confirm dialog ----
+// ---------- confirm dialog ----------
 const dlg = document.createElement('div');
-dlg.className = 'ov';
-dlg.innerHTML = '<div class="dlg" role="alertdialog" aria-modal="true"><p id="askTxt" style="margin-top:0"></p>' +
-  '<div class="acts" style="justify-content:flex-end"><button class="btn ghost" id="askNo" type="button">Cancel</button>' +
-  '<button class="btn" id="askYes" type="button"></button></div></div>';
+dlg.className = 'modal fade'; dlg.tabIndex = -1;
+dlg.innerHTML = '<div class="modal-dialog modal-dialog-centered sheet"><div class="modal-content"><div class="modal-body pt-4"><p id="askTxt" class="mb-0"></p></div>' +
+  '<div class="modal-footer"><button class="btn btn-outline-secondary" id="askNo" type="button">Cancel</button><button class="btn btn-primary" id="askYes" type="button"></button></div></div></div>';
 document.body.appendChild(dlg);
 export function ask(text, yes) {
   return new Promise(res => {
     dlg.querySelector('#askTxt').textContent = text;
     dlg.querySelector('#askYes').textContent = yes;
-    dlg.classList.add('on');
-    const done = v => { dlg.classList.remove('on'); res(v); };
-    dlg.querySelector('#askYes').onclick = () => done(true);
-    dlg.querySelector('#askNo').onclick = () => done(false);
+    const m = window.bootstrap ? window.bootstrap.Modal.getOrCreateInstance(dlg) : null;
+    if (!m) { res(confirm(text)); return; }
+    let v = false;
+    const finish = () => { dlg.removeEventListener('hidden.bs.modal', finish); res(v); };
+    dlg.addEventListener('hidden.bs.modal', finish);
+    dlg.querySelector('#askYes').onclick = () => { v = true; m.hide(); };
+    dlg.querySelector('#askNo').onclick = () => { v = false; m.hide(); };
+    m.show();
   });
 }
 
-const msg = t => { $('#syncMsg').textContent = t; };
-const fmt = iso => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-
-// ---- bottom notice bar, optionally with an action (Undo) ----
-const toast = document.createElement('div');
-toast.className = 'toast'; toast.setAttribute('role', 'status');
-toast.innerHTML = '<span></span><button type="button" hidden></button>';
-document.body.appendChild(toast);
+// ---------- toast (with optional Undo) ----------
+const tw = document.createElement('div'); tw.className = 'toast-wrap';
+tw.innerHTML = '<div class="toast app-toast fade" role="status" aria-live="polite"><div class="d-flex align-items-center gap-2 p-2 ps-3"><span class="flex-grow-1" id="tTxt"></span><button class="btn btn-gold btn-sm" id="tBtn" type="button" hidden></button></div></div>';
+document.body.appendChild(tw);
+const toastEl = tw.querySelector('.toast');
 let tt = null;
 function notice(text, action, ms = 6000) {
-  toast.querySelector('span').textContent = text;
-  const b = toast.querySelector('button');
-  b.hidden = !action; if (action) { b.textContent = action.label; b.onclick = () => { action.run(); toast.classList.remove('on'); }; }
-  toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), ms);
+  tw.querySelector('#tTxt').textContent = text;
+  const b = tw.querySelector('#tBtn');
+  b.hidden = !action; if (action) { b.textContent = action.label; b.onclick = () => { action.run(); toastEl.classList.remove('show'); }; }
+  toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('show'), ms);
 }
 Store.on('notice', t => notice(t));
-
-// Call just before deleting: remembers the sections, then offers "Undo" for 10 seconds.
-// Returns true so it can sit where a confirm used to be.
+// Call just before deleting: remembers the sections, then offers Undo for 10 seconds.
 export function undoMark(...sections) {
   const before = sections.map(s => [s, Store.get(s)]);
   setTimeout(() => notice('Deleted', { label: 'Undo', run: () => before.forEach(([s, d]) => Store.replace(s, d)) }, 10000), 0);
   return true;
 }
+export { notice };
 
+// ---------- status ----------
+const msg = (t, cls = '') => { const m = $('#syncMsg'); m.textContent = t; m.className = 'sync-msg' + (cls === 'err' ? ' err' : ''); $('#dot').className = 'sync-dot ' + cls; };
+const fmt = iso => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+let wasSaving = false;
 function status() {
   const cloud = Store.mode === 'cloud', u = Store.user(), edit = Store.canEdit();
   document.body.classList.toggle('viewonly', !edit);
   $('#auth').hidden = !cloud;
-  $('#auth').textContent = u ? 'Sign out' : 'Sign in';
+  $('#auth').querySelector('span').textContent = u ? 'Sign out' : 'Sign in';
+  $('#auth').querySelector('i').className = u ? 'bi bi-box-arrow-right' : 'bi bi-google';
   $('#retry').hidden = !(cloud && u && Store.state() === 'error');
   drawLinks();
   const main = document.querySelector('main');
@@ -148,39 +157,48 @@ function status() {
     if (blocked && !block.isConnected) main.after(block);
     if (!blocked) block.remove();
   }
-  nav.dataset.state = !cloud ? 'local' : Store.state();
-  if (!cloud) return msg('Saved on this device');
-  if (Store.state() === 'error' && u) return msg('Not saved — ' + Store.error());
-  if (!u) return msg('View only');
-  if (!edit) return msg('View only · ' + (u.email || ''));
   const st = Store.state();
-  if (st === 'saving') return msg('Saving…');
+  const saving = cloud && edit && st === 'saving';
+  if (NP()) { if (saving && !wasSaving) NP().start(); if (!saving && wasSaving) NP().done(); }
+  wasSaving = saving;
+  if (!cloud) return msg('On this device', 'off');
+  if (st === 'error' && u) return msg('Not saved — ' + Store.error(), 'err');
+  if (!u || !edit) return msg('View only', 'off');
+  if (saving) return msg('Saving…', 'saving');
   const ls = Store.lastSaved();
-  msg(st === 'saved' ? 'Saved ✓' : ls ? `Saved ${fmt(ls.at)}` : 'Live');
+  msg(st === 'saved' ? 'Saved' : ls ? `Saved ${fmt(ls.at)}` : 'Live');
 }
 Store.on('status', status);
-Store.on('error', e => msg('Cloud error: ' + (e.code || e.message || e)));
+Store.on('error', e => msg('Cloud error: ' + (e.code || e.message || e), 'err'));
 
 $('#auth').addEventListener('click', async () => {
   try { Store.user() ? await Store.signOut() : await Store.signIn(); }
-  catch (e) { msg((Store.user() ? 'Sign-out' : 'Sign-in') + ' failed: ' + (e.code || e.message)); }
+  catch (e) { msg((Store.user() ? 'Sign-out' : 'Sign-in') + ' failed: ' + (e.code || e.message), 'err'); }
 });
 $('#retry').addEventListener('click', () => Store.retry());
 
-// ---- install as an app (Android / desktop Chrome; iPhone: Share → Add to Home Screen) ----
+// ---------- install ----------
 async function install() { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install').hidden = true; drawLinks(); }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#install').hidden = false; drawLinks(); });
 $('#install').addEventListener('click', install);
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
-// entrance animation only on first paint (re-renders stay still)
-setTimeout(() => document.body.classList.add('entered'), 900);
-// falling marigold petals on the Home header
-if (here === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const top = document.querySelector('.top');
+// ---------- NProgress on page changes ----------
+if (NP()) { NP().configure({ showSpinner: false, trickleSpeed: 120, minimum: 0.15 }); NP().done(); }
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href]'); if (!a || !NP() || a.target === '_blank' || e.metaKey || e.ctrlKey) return;
+  const u = new URL(a.href, location.href);
+  if (u.origin === location.origin && u.pathname !== location.pathname) NP().start();
+});
+addEventListener('pageshow', () => NP() && NP().done());
+
+// ---------- first-paint animation + petals on Home ----------
+setTimeout(() => document.body.classList.add('entered'), 1100);
+if (here === '/' && !reduce) {
+  const top = document.querySelector('.hero');
   if (top) {
     const p = document.createElement('div'); p.className = 'petals'; p.setAttribute('aria-hidden', 'true');
-    p.innerHTML = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 7.3 + (i % 3) * 5) % 100}%;animation-duration:${7 + (i % 5) * 1.6}s;animation-delay:${-(i * 1.1)}s;--dx:${(i % 2 ? 1 : -1) * (20 + (i % 4) * 15)}px"></i>`).join('');
+    p.innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 7.3 + (i % 3) * 5) % 100}%;animation-duration:${8 + (i % 5) * 1.6}s;animation-delay:${-(i * 1.1)}s;--dx:${(i % 2 ? 1 : -1) * (20 + (i % 4) * 15)}px"></i>`).join('');
     top.prepend(p);
   }
 }

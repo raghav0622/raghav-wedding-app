@@ -3,107 +3,114 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Guests · #RAGHAVKIMEHAK</title>
+<script>document.documentElement.dataset.bsTheme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2a0f22">
 <link rel="icon" type="image/png" href="/icons/favicon.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
-<title>Guests · #RAGHAVKIMEHAK</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.css" rel="stylesheet">
 <link rel="stylesheet" href="/assets/app.css">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js" defer></script>
 </head>
 <body>
-<header class="band top">
-  <h1>Guests</h1>
-  <p class="sub">Invited families, RSVP and where they stay.</p>
-  <div class="stats" id="stats"></div>
-</header>
-<main class="band">
-  <div class="head"><input id="q" type="search" placeholder="Search family, town, phone" aria-label="Search guests"><button class="btn ghost edit-only" id="bulk" type="button">Bulk add</button><button class="btn edit-only" id="new" type="button">+ Add</button></div>
-  <div class="filters" id="filters"></div>
-  <ul class="list" id="list"></ul>
+<header class="hero"><div class="container"><h1>Guests</h1><p class="lead">Invited families, RSVP and where they stay.</p>
+  <div class="row row-cols-2 row-cols-sm-4 g-2 mt-2" id="stats"></div></div></header>
+<main class="container page">
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    <div class="position-relative flex-grow-1" style="min-width:220px"><i class="bi bi-search position-absolute text-mute" style="left:14px;top:13px"></i><input id="q" class="form-control ps-5" type="search" placeholder="Search family, town, phone" aria-label="Search guests"></div>
+    <button class="btn btn-outline-secondary edit-only" id="bulk" type="button"><i class="bi bi-list-ul"></i>Bulk add</button>
+    <button class="btn btn-primary edit-only" id="new" type="button"><i class="bi bi-plus-lg"></i>Add</button>
+  </div>
+  <div class="chips" id="filters"></div>
+  <div class="list-group" id="list"></div>
 </main>
 
-<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dt">
-  <form class="dlg" id="frm" autocomplete="off">
-    <h2 id="dt">Guest family</h2>
-    <div class="f"><label for="gName">Family / guest name</label><input id="gName" required placeholder="e.g. Sharma family"></div>
-    <div class="grid2">
-      <div class="f"><label for="gTown">From (town)</label><input id="gTown" placeholder="e.g. Hisar"></div>
-      <div class="f"><label for="gPhone">Phone</label><input id="gPhone" type="tel" inputmode="tel"></div>
-      <div class="f"><label for="gCount">People</label><input id="gCount" type="number" min="1" max="99" value="1"></div>
-      <div class="f"><label for="gRoom">Room at Aggarwal Sadan</label><select id="gRoom"></select></div>
-      <div class="f"><label for="gIn">Check-in</label><select id="gIn"></select></div>
-      <div class="f"><label for="gOut">Check-out</label><select id="gOut"></select></div>
+<div class="modal fade" id="ov" tabindex="-1" aria-labelledby="dt">
+ <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg sheet">
+  <form class="modal-content" id="frm" autocomplete="off">
+   <div class="modal-header"><h2 class="modal-title" id="dt">Guest family</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+   <div class="modal-body">
+    <div class="mb-3"><label class="form-label" for="gName">Family / guest name</label><input id="gName" class="form-control" required placeholder="e.g. Sharma family"></div>
+    <div class="row g-3 mb-3">
+      <div class="col-sm-6"><label class="form-label" for="gTown">From (town)</label><input id="gTown" class="form-control" placeholder="e.g. Hisar"></div>
+      <div class="col-sm-6"><label class="form-label" for="gPhone">Phone</label><input id="gPhone" class="form-control" type="tel" inputmode="tel"></div>
+      <div class="col-sm-4"><label class="form-label" for="gCount">People</label><input id="gCount" class="form-control" type="number" min="1" max="99" value="1"></div>
+      <div class="col-sm-8"><label class="form-label" for="gRoom">Room at Aggarwal Sadan</label><select id="gRoom" class="form-select"></select></div>
+      <div class="col-6"><label class="form-label" for="gIn">Check-in</label><select id="gIn" class="form-select"></select></div>
+      <div class="col-6"><label class="form-label" for="gOut">Check-out</label><select id="gOut" class="form-select"></select></div>
     </div>
-    <div class="f"><span class="lab">RSVP</span><div class="seg" id="gRsvp"></div></div>
-    <div class="f"><span class="lab">Coming for</span><div class="seg" id="gFns"></div></div>
-    <div class="f"><label for="gNotes">Notes</label><input id="gNotes" placeholder="Vegetarian only, elderly — ground floor…"></div>
-    <div class="f" id="gWaBox"><span class="lab">Send on WhatsApp</span><div class="row" style="flex-wrap:wrap" id="gWa"></div></div>
-    <p class="note" id="gWarn" style="color:var(--pink);min-height:20px;margin:0 0 8px"></p>
-    <div class="acts">
-      <button type="button" class="btn warn" id="del">Delete</button>
-      <span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="cancel">Cancel</button><button type="submit" class="btn">Done</button></span>
-    </div>
-  </form>
-</div>
+    <div class="mb-3"><span class="form-label d-block">RSVP</span><div class="seg" id="gRsvp"></div></div>
+    <div class="mb-3"><span class="form-label d-block">Coming for</span><div class="seg" id="gFns"></div></div>
+    <div class="mb-3"><label class="form-label" for="gNotes">Notes</label><input id="gNotes" class="form-control" placeholder="Vegetarian only, elderly — ground floor…"></div>
+    <div class="mb-2" id="gWaBox"><span class="form-label d-block">Send on WhatsApp</span><div class="d-flex flex-wrap gap-2" id="gWa"></div></div>
+    <div class="text-danger small" id="gWarn"></div>
+   </div>
+   <div class="modal-footer"><button type="button" class="btn btn-outline-danger" id="del"><i class="bi bi-trash"></i>Delete</button>
+    <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Done</button></div></div>
+  </form></div></div>
 
-<div class="ov" id="bov" role="dialog" aria-modal="true" aria-labelledby="bt">
-  <form class="dlg" id="bfrm" autocomplete="off">
-    <h2 id="bt">Bulk add guests</h2>
-    <p class="note" style="margin-top:0">Paste one family per line — from WhatsApp, Excel or notes. Name first; town, phone and number of people in any order, separated by commas or tabs. Example:<br><b>Sharma family, Hisar, 9829012345, 4</b></p>
-    <div class="f"><label for="bTxt">List</label><textarea id="bTxt" rows="8" placeholder="Sharma family, Hisar, 9829012345, 4&#10;Bansal ji	Delhi	3	9414011111&#10;Mittal family 98290 55555 5"></textarea></div>
-    <div class="f"><span class="lab">Mark everyone as</span><div class="seg" id="bRsvp"></div></div>
-    <p class="note" id="bPrev" style="margin:0 0 8px"></p>
-    <div class="acts"><span></span><span style="display:flex;gap:8px"><button type="button" class="btn ghost" id="bCancel">Cancel</button><button type="submit" class="btn" id="bGo">Add guests</button></span></div>
-  </form>
-</div>
+<div class="modal fade" id="bov" tabindex="-1" aria-labelledby="bt">
+ <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable sheet">
+  <form class="modal-content" id="bfrm" autocomplete="off">
+   <div class="modal-header"><h2 class="modal-title" id="bt">Bulk add guests</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+   <div class="modal-body">
+    <p class="small text-mute">Paste one family per line — from WhatsApp, Excel or notes. Name first; town, phone and number of people in any order, separated by commas or tabs.<br>Example: <b>Sharma family, Hisar, 9829012345, 4</b></p>
+    <textarea id="bTxt" class="form-control mb-3" rows="8" placeholder="Sharma family, Hisar, 9829012345, 4&#10;Mittal family 98290 55555 5"></textarea>
+    <span class="form-label d-block">Mark everyone as</span><div class="seg mb-3" id="bRsvp"></div>
+    <div class="small" id="bPrev"></div>
+   </div>
+   <div class="modal-footer"><span></span><div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary" id="bGo">Add guests</button></div></div>
+  </form></div></div>
 
 <script type="module">
 import { Store } from '/assets/store.js';
 import { ask, undoMark } from '/assets/shell.js';
-import { $, esc, seg, multi, multiVal, modal, phoneBtns, dShort, dLong, t12, waLink, mapLink, qParam } from '/assets/ui.js';
-
+import { $, esc, seg, multi, multiVal, chips, stats, modal, phoneBtns, dShort, dLong, t12, waLink, mapLink, qParam } from '/assets/ui.js';
 const ROOMS=['101','102','103','104','105','106','107','108','109','110','HALL','201','202','203','204','205','206','207','208','209','210'];
 const BEDS={'101':'','102':'2+1','103':'2+1','104':'1+1','105':'1+1','106':'2+1','107':'2+1','108':'2+2','109':'2+1','110':'2+2+2','HALL':'','201':'2+1','202':'2+1','203':'2+1','204':'1+1','205':'1+1','206':'2+1','207':'2+1','208':'2+2','209':'2+1','210':'2+2+2'};
 const rLabel=r=>r==='HALL'?"Hall 20'×20'":r==='101'?'101 Office':r;
-// Aggarwal Sadan is booked 10 Dec (check-in) to 13 Dec (check-out)
 const DATES=['2026-12-10','2026-12-11','2026-12-12','2026-12-13'];
 const clampD=(d,def)=>!d?def:d<DATES[0]?DATES[0]:d>DATES[DATES.length-1]?DATES[DATES.length-1]:d;
 const RSVP=[['pending','Pending'],['yes','Coming'],['no','Not coming']];
-let G=Store.get('guests'), R=Store.get('rooms'), F='all', Q=qParam(), cur=null;
-$('#q').value=Q;
-// ready-made WhatsApp messages for a guest family
+let G=Store.get('guests'), R=Store.get('rooms'), F='all', Q=qParam(), cur=null;$('#q').value=Q;
+const dlg=modal($('#ov')),bdlg=modal($('#bov'));
+const fns=()=>[...new Set((Store.get('schedule').events||[]).map(e=>e.title))];
+const count=g=>+g.count||0;
+const ppl=n=>n===1?'1 person':n+' people';
+
 function messages(g){
  const site=location.origin, ev=(Store.get('schedule').events||[]).filter(e=>e.status!=='cancelled'&&!e.private).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
  const mine=(g.fns||[]).length?ev.filter(e=>g.fns.includes(e.title)):ev;
  const list=mine.map(e=>`• ${e.title} — ${dLong(e.date)}${e.time?', '+t12(e.time):''}${e.venue?'\n   '+e.venue:''}`).join('\n');
- const out=[['Invitation & programme',`Namaste ${g.name} ji!\nYou are warmly invited to the wedding of Er. Mehak & Er. Raghav.\n\n${list}\n\nProgramme with maps: ${site}/guest`]];
- if(g.room)out.push(['Room details',`Namaste ${g.name} ji!\nYour stay is arranged at Aggarwal Sadan, Padampur bypass road, Sri Ganganagar.\nRoom: ${rLabel(g.room)}\nCheck-in: ${dLong(g.inD)}  ·  Check-out: ${dLong(g.outD)}\nMap: ${mapLink('Aggarwal Sadan Padampur bypass road Sri Ganganagar')}`]);
- out.push(['Day-before reminder',`Namaste ${g.name} ji! A gentle reminder — we look forward to seeing you.\n\n${list}\n\nDetails: ${site}/guest`]);
+ const out=[['envelope-heart','Invitation',`Namaste ${g.name} ji!\nYou are warmly invited to the wedding of Er. Mehak & Er. Raghav.\n\n${list}\n\nProgramme with maps: ${site}/guest`]];
+ if(g.room)out.push(['building','Room details',`Namaste ${g.name} ji!\nYour stay is arranged at Aggarwal Sadan, Padampur bypass road, Sri Ganganagar.\nRoom: ${rLabel(g.room)}\nCheck-in: ${dLong(g.inD)}  ·  Check-out: ${dLong(g.outD)}\nMap: ${mapLink('Aggarwal Sadan Padampur bypass road Sri Ganganagar')}`]);
+ out.push(['bell','Reminder',`Namaste ${g.name} ji! A gentle reminder — we look forward to seeing you.\n\n${list}\n\nDetails: ${site}/guest`]);
  return out}
-const dlg=modal($('#ov'));
-const fns=()=>[...new Set((Store.get('schedule').events||[]).map(e=>e.title))];
-const count=g=>+g.count||0;
 
 function render(){
  const items=(G.items||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
  const coming=items.filter(g=>g.rsvp==='yes');
- $('#stats').innerHTML=[[items.length,'families'],[coming.reduce((s,g)=>s+count(g),0),'people coming'],[items.filter(g=>(g.rsvp||'pending')==='pending').length,'RSVP pending'],[coming.filter(g=>!g.room).length,'coming, no room yet']]
-  .map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
- $('#filters').innerHTML=[['all','All'],['yes','Coming'],['pending','Pending'],['no','Not coming'],['noroom','No room'],['room','Staying at Sadan']].map(([k,l])=>`<button class="chip" type="button" data-f="${k}" aria-pressed="${F===k}">${l}</button>`).join('');
+ stats($('#stats'),[[items.length,'families'],[coming.reduce((s,g)=>s+count(g),0),'people coming'],[items.filter(g=>(g.rsvp||'pending')==='pending').length,'RSVP pending'],[coming.filter(g=>!g.room).length,'coming, no room']]);
+ chips($('#filters'),[['all','All'],['yes','Coming'],['pending','Pending'],['no','Not coming'],['noroom','No room'],['room','At Aggarwal Sadan']],F);
  const q=Q.toLowerCase();
  const vis=items.filter(g=>{const r=g.rsvp||'pending';
    if(F==='noroom'&&(g.room||r==='no'))return false; if(F==='room'&&!g.room)return false;
    if(['yes','pending','no'].includes(F)&&r!==F)return false;
    return !q||[g.name,g.town,g.phone,g.notes,g.room].join(' ').toLowerCase().includes(q)});
- $('#list').innerHTML=vis.length?vis.map(g=>{const r=g.rsvp||'pending';return `<li><button class="main" type="button" data-id="${esc(g.id)}"><b>${esc(g.name)}</b>
-  <span class="m">${[g.town,count(g)?count(g)+(count(g)===1?' person':' people'):''].filter(Boolean).map(esc).join(' · ')}</span>
-  <span class="pill ${r==='yes'?'y':r==='no'?'n':'w'}">${RSVP.find(x=>x[0]===r)[1]}</span>${g.room?`<span class="pill">Room ${esc(rLabel(g.room))} · ${dShort(g.inD)}–${dShort(g.outD)}</span>`:''}${(g.fns||[]).map(f=>`<span class="pill">${esc(f)}</span>`).join('')}
-  ${g.notes?`<span class="m">${esc(g.notes)}</span>`:''}</button><span class="acts2">${phoneBtns(g.phone,g.name)}</span></li>`}).join('')
-  :`<li style="display:block;color:var(--mute)">${items.length?'No match.':'No guests yet.'}</li>`}
+ $('#list').innerHTML=vis.length?vis.map(g=>{const r=g.rsvp||'pending';return `<div class="list-group-item row-item"><button class="row-main" type="button" data-id="${esc(g.id)}"><span class="t">${esc(g.name)}</span>
+  <span class="m">${[g.town,count(g)?ppl(count(g)):''].filter(Boolean).map(esc).join(' · ')}</span>
+  <span class="pill ${r==='yes'?'y':r==='no'?'n':'w'}">${RSVP.find(x=>x[0]===r)[1]}</span>${g.room?`<span class="pill"><i class="bi bi-building"></i> ${esc(rLabel(g.room))} · ${dShort(g.inD)}–${dShort(g.outD)}</span>`:''}${(g.fns||[]).map(f=>`<span class="pill">${esc(f)}</span>`).join('')}
+  ${g.notes?`<span class="m">${esc(g.notes)}</span>`:''}</button><div class="d-flex gap-2">${phoneBtns(g.phone,g.name)}</div></div>`}).join('')
+  :`<div class="list-group-item empty">${items.length?'No match.':'No guests yet.'}</div>`}
 
 function roomOptions(selfId){const rooms=R.rooms||{};
  return '<option value="">No room / own arrangement</option>'+ROOMS.map(r=>{const a=rooms[r];const taken=a&&a.guestId!==selfId;
@@ -115,11 +122,10 @@ function open(id){if(!Store.canEdit())return;cur=id;R=Store.get('rooms');const g
  const opt=DATES.map(d=>`<option value="${d}">${dShort(d)}</option>`).join('');$('#gIn').innerHTML=opt;$('#gOut').innerHTML=opt;
  $('#gIn').value=clampD(g.inD,'2026-12-10');$('#gOut').value=clampD(g.outD,'2026-12-13');
  seg($('#gRsvp'),RSVP,g.rsvp||'pending');multi($('#gFns'),fns(),g.fns||[]);
- $('#gWaBox').style.display=id&&g.phone?'':'none';
- if(id&&g.phone)$('#gWa').innerHTML=messages(g).map(([l,t])=>`<a class="btn ghost" href="${esc(waLink(g.phone,t))}" target="_blank" rel="noopener">${esc(l)}</a>`).join('');
- $('#del').style.visibility=id?'visible':'hidden';$('#gWarn').textContent='';dlg.open();$('#gName').focus()}
+ $('#gWaBox').hidden=!(id&&g.phone);
+ if(id&&g.phone)$('#gWa').innerHTML=messages(g).map(([i,l,t])=>`<a class="btn btn-wa btn-sm" href="${esc(waLink(g.phone,t))}" target="_blank" rel="noopener"><i class="bi bi-${i}"></i>${esc(l)}</a>`).join('');
+ $('#del').style.visibility=id?'visible':'hidden';$('#gWarn').textContent='';dlg.open()}
 
-// keep Rooms page in step with the guest's room
 function syncRoom(g,prevRoom){
  R=Store.get('rooms');R.rooms||={};
  if(prevRoom&&prevRoom!==g.room&&R.rooms[prevRoom]?.guestId===g.id)delete R.rooms[prevRoom];
@@ -129,39 +135,9 @@ function syncRoom(g,prevRoom){
  Store.set('rooms',R)}
 
 $('#new').addEventListener('click',()=>open(null));
-// ---- bulk add: one family per line ----
-const bdlg=modal($('#bov'));
-function parseLine(line){
- let parts=line.split(/\t|,|;/).map(x=>x.trim()).filter(Boolean);
- let phone='',count=0,rest=[];
- if(parts.length===1){ // no separators: pull phone and a small number out of the text
-  let t=parts[0];const pm=t.match(/((?:\+?91[\s-]?)?\d{5}[\s-]?\d{5}|\b0\d{2,4}[\s-]?\d{6,8})/);if(pm){phone=pm[1].replace(/[\s-]/g,'');t=t.replace(pm[1],' ')}
-  const cm=t.match(/(?:^|\s)(\d{1,2})(?:\s*(?:people|persons|log|members|pax))?(?=\s|$)/i);if(cm){count=+cm[1];t=t.replace(cm[0],' ')}
-  return {name:t.replace(/\s+/g,' ').trim(),town:'',phone,count};
- }
- for(const x of parts){const d=x.replace(/[\s-]/g,'');
-  if(!phone&&/^\+?\d{10,13}$/.test(d))phone=d;
-  else if(!count&&/^\d{1,2}(\s*(people|persons|log|members|pax))?$/i.test(x))count=parseInt(x);
-  else rest.push(x)}
- return {name:rest[0]||'',town:rest.slice(1).join(', '),phone,count};
-}
-function parsed(){return $('#bTxt').value.split('\n').map(l=>l.trim()).filter(Boolean).map(parseLine).filter(g=>g.name)}
-function preview(){const list=parsed(),have=new Set((G.items||[]).map(g=>g.name.toLowerCase()));
- const dup=list.filter(g=>have.has(g.name.toLowerCase())).length;
- $('#bPrev').textContent=list.length?`${list.length-dup} new families, ${list.reduce((s,g)=>s+(g.count||1),0)} people${dup?` · ${dup} already on the list (skipped)`:''}. First: ${list[0].name}${list[0].town?', '+list[0].town:''}${list[0].phone?', '+list[0].phone:''}${list[0].count?', '+list[0].count+' people':''}`:'';
- $('#bGo').textContent=list.length-dup>0?`Add ${list.length-dup} families`:'Add guests'}
-$('#bulk').addEventListener('click',()=>{if(!Store.canEdit())return;$('#bTxt').value='';seg($('#bRsvp'),RSVP,'pending');preview();bdlg.open();$('#bTxt').focus()});
-$('#bTxt').addEventListener('input',preview);
-$('#bCancel').addEventListener('click',bdlg.close);
-$('#bfrm').addEventListener('submit',e=>{e.preventDefault();const have=new Set((G.items||[]).map(g=>g.name.toLowerCase()));
- const add=parsed().filter(g=>!have.has(g.name.toLowerCase()));if(!add.length){bdlg.close();return}
- G.items||=[];const rs=$('#bRsvp').dataset.val;
- add.forEach(g=>G.items.push({id:Store.newId(),name:g.name,town:g.town,phone:g.phone,count:g.count||1,rsvp:rs,fns:[],room:'',inD:'2026-12-10',outD:'2026-12-13',notes:''}));
- Store.set('guests',G);bdlg.close();render()});
 $('#q').addEventListener('input',e=>{Q=e.target.value.trim();render()});
 document.addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){F=f.dataset.f;render();return}
- const m=e.target.closest('.main[data-id]');if(m)open(m.dataset.id)});
-$('#cancel').addEventListener('click',dlg.close);
+ const m=e.target.closest('.row-main[data-id]');if(m)open(m.dataset.id)});
 $('#frm').addEventListener('submit',async e=>{e.preventDefault();
  const v={name:$('#gName').value.trim(),town:$('#gTown').value.trim(),phone:$('#gPhone').value.trim(),count:+$('#gCount').value||1,room:$('#gRoom').value,
   inD:$('#gIn').value,outD:$('#gOut').value,rsvp:$('#gRsvp').dataset.val,fns:multiVal($('#gFns')),notes:$('#gNotes').value.trim()};
@@ -169,13 +145,34 @@ $('#frm').addEventListener('submit',async e=>{e.preventDefault();
  if(v.room&&v.outD<=v.inD){$('#gWarn').textContent='Check-out must be after check-in.';return}
  const id=cur||Store.newId();
  const occ=v.room&&(R.rooms||{})[v.room];
- if(occ&&occ.guestId!==id&&!(await ask(`Room ${rLabel(v.room)} is already given to ${occ.party||'someone'}. Replace them with ${v.name}?`,'Replace'))){return}
+ if(occ&&occ.guestId!==id){dlg.close();if(!(await ask(`Room ${rLabel(v.room)} is already given to ${occ.party||'someone'}. Replace them with ${v.name}?`,'Replace')))return}
  if(occ&&occ.guestId&&occ.guestId!==id){const other=(G.items||[]).find(x=>x.id===occ.guestId);if(other)other.room=''}
  G.items||=[];const prev=cur?G.items.find(x=>x.id===cur):null,prevRoom=prev?.room;
  if(prev)Object.assign(prev,v);else G.items.push({id,...v});
  Store.set('guests',G);syncRoom({id,...v},prevRoom);dlg.close();render()});
-$('#del').addEventListener('click',async()=>{const id=cur;dlg.close();const g=G.items.find(x=>x.id===id);
- if(g&&undoMark('guests','rooms')){G.items=G.items.filter(x=>x.id!==id);Store.set('guests',G);if(g.room)syncRoom({...g,room:''},g.room);render()}});
+$('#del').addEventListener('click',()=>{const id=cur;dlg.close();const g=G.items.find(x=>x.id===id);if(!g)return;
+ undoMark('guests','rooms');G.items=G.items.filter(x=>x.id!==id);Store.set('guests',G);if(g.room)syncRoom({...g,room:''},g.room);render()});
+
+// ---- bulk add ----
+function parseLine(line){
+ let parts=line.split(/\t|,|;/).map(x=>x.trim()).filter(Boolean);let phone='',count=0,rest=[];
+ if(parts.length===1){let t=parts[0];const pm=t.match(/((?:\+?91[\s-]?)?\d{5}[\s-]?\d{5}|\b0\d{2,4}[\s-]?\d{6,8})/);if(pm){phone=pm[1].replace(/[\s-]/g,'');t=t.replace(pm[1],' ')}
+  const cm=t.match(/(?:^|\s)(\d{1,2})(?:\s*(?:people|persons|log|members|pax))?(?=\s|$)/i);if(cm){count=+cm[1];t=t.replace(cm[0],' ')}
+  return {name:t.replace(/\s+/g,' ').trim(),town:'',phone,count}}
+ for(const x of parts){const d=x.replace(/[\s-]/g,'');
+  if(!phone&&/^\+?\d{10,13}$/.test(d))phone=d;else if(!count&&/^\d{1,2}(\s*(people|persons|log|members|pax))?$/i.test(x))count=parseInt(x);else rest.push(x)}
+ return {name:rest[0]||'',town:rest.slice(1).join(', '),phone,count}}
+const parsed=()=>$('#bTxt').value.split('\n').map(l=>l.trim()).filter(Boolean).map(parseLine).filter(g=>g.name);
+function preview(){const list=parsed(),have=new Set((G.items||[]).map(g=>g.name.toLowerCase())),dup=list.filter(g=>have.has(g.name.toLowerCase())).length;
+ $('#bPrev').textContent=list.length?`${list.length-dup} new families, ${list.reduce((s,g)=>s+(g.count||1),0)} people${dup?` · ${dup} already listed (skipped)`:''}. First: ${list[0].name}${list[0].town?', '+list[0].town:''}${list[0].phone?', '+list[0].phone:''}${list[0].count?', '+ppl(list[0].count):''}`:'';
+ $('#bGo').textContent=list.length-dup>0?`Add ${list.length-dup} families`:'Add guests'}
+$('#bulk').addEventListener('click',()=>{if(!Store.canEdit())return;$('#bTxt').value='';seg($('#bRsvp'),RSVP,'pending');preview();bdlg.open()});
+$('#bTxt').addEventListener('input',preview);
+$('#bfrm').addEventListener('submit',e=>{e.preventDefault();const have=new Set((G.items||[]).map(g=>g.name.toLowerCase()));
+ const add=parsed().filter(g=>!have.has(g.name.toLowerCase()));if(!add.length){bdlg.close();return}
+ G.items||=[];const rs=$('#bRsvp').dataset.val;
+ add.forEach(g=>G.items.push({id:Store.newId(),name:g.name,town:g.town,phone:g.phone,count:g.count||1,rsvp:rs,fns:[],room:'',inD:'2026-12-10',outD:'2026-12-13',notes:''}));
+ Store.set('guests',G);bdlg.close();render()});
 Store.on('change',()=>{G=Store.get('guests');R=Store.get('rooms');render()});
 render();
 </script>
