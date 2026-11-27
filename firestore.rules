@@ -3,7 +3,7 @@ rules_version = '2';
 // - Anyone (signed in or not) can VIEW the schedule.
 // - Phone numbers & notes live in separate "<section>__p" documents: admins only.
 // - Messages: everyone can read (shown on Home); only admins can post, pin or delete.
-// - Rooms, Tasks, Contacts and Checklists: admins only.
+// - Rooms and Checklists (each side has its own: rooms / rooms_b, checklists / checklists_b) and Contacts: admins only.
 // - Only admins can change anything.
 // - Admins = the owners below (permanent) + emails added on the app's Admins page
 //   (stored at config/admins). Owners must match OWNERS in assets/store.js.
@@ -25,7 +25,7 @@ service cloud.firestore {
         && email() in get(/databases/$(database)/documents/config/admins).data.emails);
     }
     function privateSection(section) {
-      return section in ['rooms', 'guests', 'tasks', 'contacts', 'checklists', 'budget', 'shagun', 'shopping'] || section.matches('.*__p');
+      return section in ['rooms', 'rooms_b', 'checklists', 'checklists_b', 'contacts', 'tasks', 'guests', 'budget', 'shagun', 'shopping'] || section.matches('.*__p');
     }
 
     match /config/admins {

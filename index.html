@@ -87,7 +87,7 @@ function glance(){
  const R=Object.values(Store.get('rooms').rooms||{}),C=Store.get('checklists').lists||[];
  const ci=C.flatMap(l=>l.items||[]);
  const tiles=[['/schedule','clock-history','Functions',(Store.get('schedule').events||[]).filter(e=>sideOk(e)).length,'in the programme']];
- if(Store.canEdit()){const T=Store.get('tasks').items||[];const RS=Store.get('rooms'),tot=venuesOf(RS).reduce((s,v)=>s+v.rooms.length,0);tiles.unshift(['/rooms','building','Rooms',R.length+' / '+tot,'allotted']);tiles.splice(1,0,['/checklists','ui-checks','Checklists',ci.filter(i=>i.done).length+' / '+ci.length,'ticked']);tiles.push(['/tasks','list-check','Tasks',T.filter(t=>!t.done).length,`open · ${T.filter(t=>!t.done&&t.due&&t.due<today).length} overdue`])}
+ if(Store.canEdit()){const RS=Store.get('rooms'),tot=venuesOf(RS).reduce((s,v)=>s+v.rooms.length,0);tiles.unshift(['/rooms','building','Rooms',R.length+' / '+tot,'allotted']);tiles.splice(1,0,['/checklists','ui-checks','Checklists',ci.filter(i=>i.done).length+' / '+ci.length,'ticked'])}
  $('#glance').innerHTML=tiles.map(([h,i,t,b,s])=>`<div class="col"><a class="card p-3 h-100 text-decoration-none text-reset lift" href="${h}"><i class="bi bi-${i} fs-4" style="color:var(--bs-primary)"></i><div class="fw-bold mt-1">${t}</div><div style="font:400 28px/1.1 'Rozha One',serif">${esc(b)}</div><div class="small text-mute">${esc(s)}</div></a></div>`).join('');
  const M=Store.messages().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)),m=M[0];
  const when=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
@@ -101,7 +101,6 @@ function find(q){q=q.toLowerCase();const out=[];const has=(...v)=>v.join(' ').to
  if(Store.canEdit())(Store.get('checklists').lists||[]).forEach(l=>{if(has(l.name,(l.items||[]).map(i=>i.text).join(' ')))add('/checklists','Checklist',l.name,`${(l.items||[]).length} items`)});
  if(Store.canEdit()){
   (Store.get('contacts').items||[]).forEach(c=>{if(has(c.name,c.role,c.phone,c.notes))add('/contacts','Contact',c.name,[c.role,c.phone].filter(Boolean).join(' · '))});
-  (Store.get('tasks').items||[]).forEach(t=>{if(has(t.title,t.who,t.fn,t.notes))add('/tasks','Task',t.title,t.done?'done':'open')});
  }
  return out}
 function showFind(){const q=$('#find').value.trim(),box=$('#found');if(q.length<2){box.hidden=true;return}

@@ -23,7 +23,7 @@
 <script src="https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js" defer></script>
 </head>
 <body data-admin-only>
-<header class="hero"><div class="container"><h1>Admins &amp; backup</h1><p class="lead">Admins can edit everything and see Rooms, Contacts, Messages and Tasks. Everyone else can only view.</p></div></header>
+<header class="hero"><div class="container"><h1>Admins &amp; backup</h1><p class="lead">Admins can edit everything and see Rooms, Checklists, Contacts and Messages. Everyone else can only view.</p></div></header>
 <main hidden class="container page" style="max-width:820px">
   <div class="card p-3 mb-4">
     <h2 class="h4">Who can edit</h2>
@@ -39,7 +39,7 @@
   </div>
   <div class="card p-3 mb-4">
     <h2 class="h4">Backup</h2>
-    <p class="small text-mute">Download everything — rooms, schedule, checklists, contacts, tasks and messages — including phone numbers. Keep the file private.</p>
+    <p class="small text-mute">Download everything — rooms and checklists for both sides, schedule, contacts and messages — including phone numbers. Keep the file private.</p>
     <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" id="bxl" type="button"><i class="bi bi-file-earmark-excel"></i>Download Excel</button><button class="btn btn-outline-secondary" id="bjs" type="button"><i class="bi bi-filetype-json"></i>Backup file</button></div>
   </div>
   <div class="card p-3">
@@ -61,18 +61,19 @@ function render(){
 async function setList(list){$('#msg').textContent='Saving…';try{await Store.setAdmins(list);$('#msg').textContent='Updated.'}catch(e){$('#msg').textContent='Could not update: '+(e.code||e.message)}}
 $('#add').addEventListener('submit',e=>{e.preventDefault();const v=$('#em').value.trim().toLowerCase();if(!v)return;if(Store.admins().includes(v)){$('#msg').textContent='Already an admin.';return}busy($('#add button'),async()=>{await setList([...Store.extraAdmins(),v]);$('#em').value=''})});
 document.addEventListener('click',async e=>{const r=e.target.closest('[data-r]');if(!r)return;if(await ask(`Remove ${r.dataset.r} as admin? They will become view-only.`,'Remove'))await setList(Store.extraAdmins().filter(x=>x!==r.dataset.r))});
-const LABEL={rooms:'Rooms',schedule:'Schedule',contacts:'Contacts',tasks:'Tasks',checklists:'Checklists'};
-function allData(){const d={exportedAt:new Date().toISOString(),by:Store.email()};DATA_SECTIONS.forEach(s=>d[s]=Store.get(s));d.messages=Store.messages();return d}
+const LABEL={rooms:"Rooms (groom's side)",rooms_b:"Rooms (bride's side)",schedule:'Schedule',contacts:'Contacts',checklists:"Checklists (groom's side)",checklists_b:"Checklists (bride's side)"};
+const SHEET={rooms:'Rooms groom',rooms_b:'Rooms bride',schedule:'Schedule',contacts:'Contacts',checklists:'Checklists groom',checklists_b:'Checklists bride'};
+function allData(){const d={exportedAt:new Date().toISOString(),by:Store.email()};DATA_SECTIONS.forEach(s=>d[s]=Store.get(s,true));d.messages=Store.messages();return d}
 const flat=v=>Array.isArray(v)?v.map(x=>typeof x==='object'?Object.values(x).filter(Boolean).join(' — '):x).join('; '):v&&typeof v==='object'?JSON.stringify(v):v;
 function rows(s,d){
- if(s==='rooms')return Object.entries(d.rooms||{}).map(([k,a])=>{const v=venueOfKey(d,k);return {venue:v?v.name:'',room:roomLabel(roomOfKey(d,k))||k,...a,guests:(a.guests||[]).join(', ')}});
- if(s==='checklists')return (d.lists||[]).flatMap(l=>(l.items||[]).map(i=>({list:l.name,function:l.fn||'',item:i.text,done:!!i.done})));
+ if(s.startsWith('rooms'))return Object.entries(d.rooms||{}).map(([k,a])=>{const v=venueOfKey(d,k);return {venue:v?v.name:'',room:roomLabel(roomOfKey(d,k))||k,...a,guests:(a.guests||[]).join(', ')}});
+ if(s.startsWith('checklists'))return (d.lists||[]).flatMap(l=>(l.items||[]).map(i=>({list:l.name,function:l.fn||'',item:i.text,done:!!i.done})));
  if(s==='schedule')return (d.events||[]).map(e=>({...e,duties:(e.duties||[]).map(x=>x.job+(x.who?' — '+x.who:'')).join('; ')}));
  return (d.items||[]).map(x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,flat(v)])))}
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=()=>res(window.XLSX);sc.onerror=()=>rej(new Error('Could not load the Excel tool — check internet'));document.head.appendChild(sc)})}
 $('#bxl').addEventListener('click',e=>busy(e.currentTarget,async()=>{$('#bmsg').textContent='Preparing Excel…';
  try{const X=await loadXLSX(),wb=X.utils.book_new(),d=allData();
-  DATA_SECTIONS.forEach(s=>{const r=rows(s,d[s]);X.utils.book_append_sheet(wb,X.utils.json_to_sheet(r.length?r:[{note:'empty'}]),LABEL[s]||s)});
+  DATA_SECTIONS.forEach(s=>{const r=rows(s,d[s]);X.utils.book_append_sheet(wb,X.utils.json_to_sheet(r.length?r:[{note:'empty'}]),SHEET[s]||s)});
   X.utils.book_append_sheet(wb,X.utils.json_to_sheet(d.messages.length?d.messages.map(m=>({at:m.at,by:m.by,text:m.text,pinned:!!m.pinned})):[{note:'empty'}]),'Messages');
   X.writeFile(wb,`wedding-planner-${today()}.xlsx`);$('#bmsg').textContent='Excel downloaded.'}catch(e){$('#bmsg').textContent=e.message}}));
 $('#bjs').addEventListener('click',()=>{download(`wedding-planner-backup-${today()}.json`,JSON.stringify(allData(),null,1),'application/json');$('#bmsg').textContent='Backup file downloaded.'});
@@ -80,7 +81,7 @@ $('#rjs').addEventListener('change',async e=>{const f=e.target.files[0];e.target
  let d;try{d=JSON.parse(await f.text())}catch(x){$('#bmsg').textContent='That is not a backup file.';return}
  const found=DATA_SECTIONS.filter(s=>d[s]);if(!found.length){$('#bmsg').textContent='No planner data found in that file.';return}
  if(!await ask(`Restore ${found.map(s=>LABEL[s]||s).join(', ')} from ${d.exportedAt?new Date(d.exportedAt).toLocaleString('en-IN'):'this file'}? This replaces the current data for everyone.`,'Restore'))return;
- undoMark(...found);found.forEach(s=>Store.replace(s,d[s]));$('#bmsg').textContent='Restored. Messages are not restored.'});
+ undoMark(...found.map(s=>'!'+s));found.forEach(s=>Store.replace(s,d[s],true));$('#bmsg').textContent='Restored. Messages are not restored.'});
 // ---- starter (seeded) functions ----
 const SEEDED=[['Haldi','2026-12-09'],['Baan','2026-12-10'],['Carnival','2026-12-11'],['Bhaat','2026-12-11'],['Wedding & reception','2026-12-12']];
 const isSeed=e=>SEEDED.some(([t,d])=>e.title===t&&e.date===d);

@@ -15,7 +15,6 @@ const PAGES = [
   { href: '/rooms', label: 'Rooms', icon: 'building', tab: 1, admin: true },
   { href: '/contacts', label: 'Contacts', icon: 'person-lines-fill', admin: true },
   { href: '/messages', label: 'Messages', icon: 'chat-heart', admin: true },
-  { href: '/tasks', label: 'Tasks', icon: 'list-check', admin: true },
   { href: '/print', label: 'Print', icon: 'printer', admin: true },
   { href: '/admins', label: 'Admins & backup', icon: 'shield-lock', admin: true },
   { href: '/guest', label: 'Guest page', icon: 'envelope-heart' },
@@ -106,6 +105,23 @@ function drawLinks() {
 
 // ---------- admin-only page guard ----------
 const adminOnly = document.body.hasAttribute('data-admin-only');
+// Rooms and Checklists are kept separately for each side. Show whose list this is;
+// the super admin gets a switch between the two.
+const SIDED_PAGE = ['/rooms', '/checklists'].includes(here);
+let dsEl = null;
+function drawDataSide(adm, canSwitch) {
+  if (!SIDED_PAGE) return;
+  const hero = document.querySelector('.hero .container'); if (!hero) return;
+  if (!adm) { if (dsEl) { dsEl.remove(); dsEl = null; } return; }
+  if (!dsEl) { dsEl = document.createElement('div'); dsEl.className = 'data-side'; hero.querySelector('h1').after(dsEl);
+    dsEl.addEventListener('click', e => { const b = e.target.closest('[data-ds]'); if (b && b.dataset.ds !== Store.dataSide()) Store.setDataSide(b.dataset.ds); }); }
+  const s = Store.dataSide(), L = { groom: "Groom's side", bride: "Bride's side" };
+  const html = canSwitch
+    ? `<div class="ds-switch" role="group" aria-label="Whose list">${['groom', 'bride'].map(k => `<button type="button" data-ds="${k}" class="${k === s ? 'on' : ''}" aria-pressed="${k === s}"><i class="bi bi-${k === 'groom' ? 'person-hearts' : 'flower1'}"></i>${L[k]}</button>`).join('')}</div>`
+    : `<span class="ds-tag ${s}"><i class="bi bi-${s === 'groom' ? 'person-hearts' : 'flower1'}"></i>${L[s]}</span>`;
+  if (dsEl.innerHTML !== html) dsEl.innerHTML = html;
+}
+Store.on('dataside', () => { status(); if (typeof drawActivity === 'function') drawActivity(); });
 const block = document.createElement('section');
 block.className = 'container page';
 block.innerHTML = '<div class="card p-4 text-center"><i class="bi bi-shield-lock display-6 text-mute"></i><h2 class="mt-2">Admins only</h2><p class="text-mute mb-3">Sign in with an admin Google account to open this page.</p><div><a class="btn btn-primary" href="/">Go to Home</a></div></div>';
@@ -146,8 +162,9 @@ function notice(text, action, ms = 6000) {
 Store.on('notice', t => notice(t));
 // Call just before deleting: remembers the sections, then offers Undo for 10 seconds.
 export function undoMark(...sections) {
-  const before = sections.map(s => [s, Store.get(s)]);
-  setTimeout(() => notice('Deleted', { label: 'Undo', run: () => before.forEach(([s, d]) => Store.replace(s, d)) }, 10000), 0);
+  // "!name" = that exact section; otherwise this person's own side's copy (Rooms, Checklists)
+  const before = sections.map(s => { const raw = s[0] === '!' ? s.slice(1) : Store.sec(s); return [raw, Store.get(raw, true)]; });
+  setTimeout(() => notice('Deleted', { label: 'Undo', run: () => before.forEach(([s, d]) => Store.replace(s, d, true)) }, 10000), 0);
   return true;
 }
 export { notice };
@@ -160,6 +177,7 @@ function status() {
   const cloud = Store.mode === 'cloud', u = Store.user(), edit = Store.canEdit();
   const adm = cloud && u && edit;
   setForcedSide(adm ? adminSide(u.email) : '', adm && !adminSide(u.email));
+  drawDataSide(adm, adm && !adminSide(u.email));
   document.body.classList.toggle('viewonly', !edit);
   document.body.classList.toggle('can-edit', edit);
   $('#auth').hidden = !cloud;   // also hidden while loading
@@ -333,8 +351,8 @@ addEventListener('online', () => { notice('Back online', null, 2500); if (Store.
 
 // ---------- Activity accordion (admins only): who did what on this page ----------
 const LOG_SECTIONS = { '/': null, '/today': null, '/schedule': ['schedule'], '/rooms': ['rooms'], '/checklists': ['checklists'],
-  '/contacts': ['contacts'], '/messages': ['messages'], '/tasks': ['tasks'], '/admins': ['admins', 'rooms', 'schedule', 'tasks', 'contacts', 'checklists'] };
-const SECTION_NAME = { rooms: 'Rooms', schedule: 'Schedule', tasks: 'Tasks', contacts: 'Contacts', checklists: 'Checklists', messages: 'Messages', admins: 'Admins' };
+  '/contacts': ['contacts'], '/messages': ['messages'], '/admins': ['admins', 'rooms', 'rooms_b', 'schedule', 'contacts', 'checklists', 'checklists_b'] };
+const SECTION_NAME = { rooms: 'Rooms', schedule: 'Schedule', rooms_b: "Rooms (bride's side)", contacts: 'Contacts', checklists: 'Checklists', checklists_b: "Checklists (bride's side)", messages: 'Messages', admins: 'Admins' };
 const mainEl = document.querySelector('main');
 let actLimit = 30;
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' hr ago';
@@ -352,7 +370,7 @@ if (mainEl && here in LOG_SECTIONS) {
 }
 function drawActivity() {
   if (!act || !Store.canEdit()) return;
-  const sec = LOG_SECTIONS[here];
+  const sec = LOG_SECTIONS[here] && (here === '/admins' ? LOG_SECTIONS[here] : LOG_SECTIONS[here].map(s => Store.sec(s)));
   const L = Store.logs(sec);
   act.querySelector('#actCount').textContent = L.length ? `${L.length} change${L.length > 1 ? 's' : ''} · last ${ago(L[0].at)} by ${firstName(L[0].by)}` : 'no changes yet';
   let day = '';

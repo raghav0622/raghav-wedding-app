@@ -12,8 +12,11 @@ const KEY = 'raghavkimehak:v3';
 // Private fields (phone numbers, notes) of public pages are stored in a separate
 // admin-only document "<section>__p", so non-admins never receive them.
 // schedule.nek = who performs each nek/rasam + shagun amounts → admins only
-const PRIVATE = { rooms: ['phone', 'notes'], schedule: ['nek', 'duties', 'notes'] };
-const BASE = ['rooms', 'tasks', 'schedule', 'contacts', 'checklists'];
+const PRIVATE = { rooms: ['phone', 'notes'], rooms_b: ['phone', 'notes'], schedule: ['nek', 'duties', 'notes'] };
+// Rooms and Checklists are kept separately for each side: "rooms" / "checklists" = groom's side,
+// "rooms_b" / "checklists_b" = bride's side. Pages just ask for "rooms" and get their own side's copy.
+export const SIDED = ['rooms', 'checklists'];
+const BASE = ['rooms', 'rooms_b', 'schedule', 'contacts', 'checklists', 'checklists_b'];
 const SECTIONS = [...BASE, ...Object.keys(PRIVATE).map(s => s + '__p')];
 export const DATA_SECTIONS = BASE;
 // Admins (signed in with Google) can change everything and see all private data.
@@ -27,14 +30,15 @@ export const SUPER_ADMIN = 'iamraghavgoyal@gmail.com';
 export const BRIDE_ADMINS = ['mehakmitruka@gmail.com'];
 export const adminSide = email => { email = (email || '').toLowerCase(); return email === SUPER_ADMIN ? '' : BRIDE_ADMINS.includes(email) ? 'bride' : 'groom'; };
 // sections only admins can read (must match privateSection() in firestore.rules)
-const ADMIN_ONLY = ['rooms', 'tasks', 'contacts', 'checklists', ...Object.keys(PRIVATE).map(s => s + '__p')];
+const ADMIN_ONLY = ['rooms', 'rooms_b', 'contacts', 'checklists', 'checklists_b', ...Object.keys(PRIVATE).map(s => s + '__p')];
 // where the records live inside each section with private fields
-const recs = (s, d) => s === 'rooms' ? Object.entries(d.rooms || {}) : ((s === 'schedule' ? d.events : s === 'checklists' ? d.lists : d.items) || []).map(x => [x.id, x]);
+const recs = (s, d) => s.startsWith('rooms') ? Object.entries(d.rooms || {}) : ((s === 'schedule' ? d.events : s.startsWith('checklists') ? d.lists : d.items) || []).map(x => [x.id, x]);
 const SAVE_DELAY = 700;         // ms after the last change
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const DEFAULTS = {
   rooms: () => ({ rooms: {}, cap: {} }),
-  tasks: () => ({ items: [] }),
+  rooms_b: () => ({ rooms: {}, cap: {}, venues: [], side: 'bride' }),   // bride's side starts empty: no built-in venue
+  checklists_b: () => ({ lists: [] }),
   contacts: () => ({ items: [] }),
   checklists: () => ({ lists: [] }),
   schedule: () => ({ events: [] }),
@@ -42,7 +46,7 @@ const DEFAULTS = {
 const fresh = s => (DEFAULTS[s] || (() => ({})))();
 
 // ---- merging: when someone else saved first, combine instead of throwing changes away ----
-const LISTKEY = { rooms: 'rooms', schedule: 'events', checklists: 'lists' };
+const LISTKEY = { rooms: 'rooms', rooms_b: 'rooms', schedule: 'events', checklists: 'lists', checklists_b: 'lists' };
 const listOf = (s, d) => s.endsWith('__p') ? d : (d || {})[LISTKEY[s] || 'items'];
 const idsOf = (s, d) => { const l = listOf(s, d); return !l ? [] : Array.isArray(l) ? l.map(x => x && x.id).filter(Boolean) : Object.keys(l); };
 function merge(s, remote, local, deleted) {
@@ -120,7 +124,16 @@ export const Store = {
   mode: (firebaseConfig && firebaseConfig.apiKey) ? 'pending' : 'local',
   newId: id,
   on(ev, f) { (listeners[ev] ||= []).push(f); },
-  get(s) {
+  // which side's Rooms/Checklists this person works on
+  dataSide() {
+    const u = this.user(); if (!u) return 'groom';
+    const fixed = adminSide(u.email); if (fixed) return fixed;
+    try { return localStorage.getItem('mr-dataside') === 'bride' ? 'bride' : 'groom'; } catch (e) { return 'groom'; }
+  },
+  setDataSide(v) { try { localStorage.setItem('mr-dataside', v); } catch (e) {} emit('dataside', v); emit('change'); },
+  sec(s) { return SIDED.includes(s) && this.dataSide() === 'bride' ? s + '_b' : s; },
+  get(s, raw) {
+    if (!raw) s = this.sec(s);
     const d = structuredClone(entry(s).data);
     if (PRIVATE[s] && this.canEdit()) {           // admins: merge private fields back in
       const p = entry(s + '__p').data || {};
@@ -132,18 +145,19 @@ export const Store = {
   // document (saved before they became private) into the admin-only "__p" document
   _tidy() {
     if (!this.canEdit() || this.mode !== 'cloud') return;
-    for (const s of Object.keys(PRIVATE)) if (this.hasPrivate(s, entry(s).data)) this.set(s, this.get(s), { silent: true });
+    for (const s of Object.keys(PRIVATE)) if (this.hasPrivate(s, entry(s).data)) this.set(s, this.get(s, true), { silent: true, raw: true });
     // one-time fixes to saved data (each runs once, then is remembered in rooms.fixes)
-    const R = this.get('rooms'), fixes = R.fixes || [];
+    const R = this.get('rooms', true), fixes = R.fixes || [];
     if (!fixes.includes('swap-210-211')) {      // Aggarwal Sadan: 210 and 211 were the wrong way round
       for (const m of [R.rooms ||= {}, R.cap ||= {}]) { const a = m['210'], b = m['211']; delete m['210']; delete m['211']; if (a !== undefined) m['211'] = a; if (b !== undefined) m['210'] = b; }
-      R.fixes = [...fixes, 'swap-210-211']; this.set('rooms', R);
+      R.fixes = [...fixes, 'swap-210-211']; this.set('rooms', R, { raw: true });
     }
   },
   hasPrivate(s, d) { return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
   set(s, data, opts = {}) {
     if (!this.canEdit()) return;
-    const before = opts.silent ? null : this.get(s);   // for the activity log
+    if (!opts.raw) s = this.sec(s);
+    const before = opts.silent ? null : this.get(s, true);   // for the activity log
     const full = data;
     if (PRIVATE[s]) {                              // split private fields out
       const pub = structuredClone(data), priv = {};
@@ -155,12 +169,12 @@ export const Store = {
       data = pub;
     }
     const e = entry(s); noteDeleted(s, e, data); e.data = data; e.dirty = true; writeCache();
-    if (before) this.log(s, describe(s, before, full));
+    if (before) this.log(s, describe(s.replace(/_b$/, ''), before, full));
     if (this.canSync()) { clearTimeout(timer); setState('saving'); timer = setTimeout(() => this.flush(), SAVE_DELAY); }
     else emit('status');
   },
   // set + tell every page to redraw (used by Undo and Restore)
-  replace(s, data) { this.set(s, data); emit('change'); },
+  replace(s, data, raw) { this.set(s, data, { raw }); emit('change'); },
   state() { return state; },
   error() { return lastError; },
   pending() { return SECTIONS.some(s => cache[s]?.dirty); },

@@ -355,3 +355,11 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .form-check-input{transition:background-color .2s,transform .2s var(--spring)}
 .form-check-input:checked{animation:tick .3s var(--spring)}
 @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}.rpl{display:none}.tabbar .active i{view-transition-name:none}}
+
+/* whose Rooms / Checklists (each side keeps its own) */
+.data-side{margin:8px 0 2px}
+.ds-tag{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:5px 12px;border-radius:999px;background:#ffffff1f;color:#fff;border:1px solid #ffffff33}
+.ds-switch{display:inline-flex;padding:4px;border-radius:999px;background:#0000002e;border:1px solid #ffffff2e;backdrop-filter:blur(6px);position:relative}
+.ds-switch button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;font-weight:700;font-size:14px;color:#f3dbe7;transition:background .3s var(--glide,ease),color .3s,transform .2s}
+.ds-switch button.on{background:var(--mari-2,#ffc94a);color:#2a0f22;box-shadow:0 4px 12px #0003}
+.ds-switch button:active{transform:scale(.95)}

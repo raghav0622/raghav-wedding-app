@@ -67,6 +67,7 @@
 .reg .rb{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font:400 18px/1 "Rozha One",serif;background:var(--tint-mari);text-align:center}
 .reg .rb.in{background:var(--tint-leaf)}.reg .rb.out{background:var(--bs-tertiary-bg)}
 @media(max-width:575.98px){.plan{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);grid-auto-rows:minmax(82px,auto)}.room{padding:8px 9px}.room .no b{font-size:19px}.reg .list-group-item{grid-template-columns:52px minmax(0,1fr)}.reg .rb{width:48px;height:48px;font-size:16px}.reg .desk{grid-column:1/-1}}
+.no-venue{display:none!important}
 @media print{.venues,.vhead .btn,.plan-wrap,.legend,.filters-row,.desk{display:none!important}}
 </style>
 </head>
@@ -82,7 +83,7 @@
   </div>
   <div class="plan-wrap anim" id="plan"></div>
   <div class="legend my-3"><span style="--c:var(--tint-mari)">Reserved</span><span style="--c:var(--tint-leaf)">Checked in</span><span style="--c:var(--card-bg)">Vacant</span></div>
-  <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-4 mb-2"><h2 class="m-0">Who's staying</h2>
+  <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-4 mb-2" id="reg-h"><h2 class="m-0">Who's staying</h2>
     <div class="d-flex flex-wrap gap-2 noprint"><button class="btn btn-outline-secondary btn-sm" id="print" type="button"><i class="bi bi-printer"></i>Print</button><button class="btn btn-outline-secondary btn-sm" id="copyAll" type="button"><i class="bi bi-whatsapp"></i>Copy list</button><button class="btn btn-outline-secondary btn-sm" id="copyFree" type="button"><i class="bi bi-door-open"></i>Copy vacant</button></div></div>
   <div class="list-group reg" id="reg"></div>
 </main>
@@ -142,7 +143,7 @@ const params=new URLSearchParams(location.search);
 let V=params.get('v')||(()=>{try{return sessionStorage.getItem('room-venue')}catch(e){return null}})()||'as';
 const F={night:'all',q:params.get('q')||''};$('#q').value=F.q;
 const dlg=modal($('#ov')),vdlg=modal($('#vov'));
-const venue=()=>venuesOf(S).find(v=>v.id===V)||AS;
+const venue=()=>{const vs=venuesOf(S);return vs.find(v=>v.id===V)||vs[0]||null};
 const count=a=>(a.guests||[]).length||(+a.count||0);
 const on=(a,n)=>n==='all'||(a.inD&&a.outD&&a.inD<=n&&n<a.outD);
 function match(key){const a=S.rooms[key];if(!F.q)return false;const q=F.q.toLowerCase(),[,rid]=splitKey(key);
@@ -159,7 +160,14 @@ function tile(v,r){
 
 function render(){
  S=Store.get('rooms');S.rooms||={};S.cap||={};
- const vs=venuesOf(S);if(!vs.some(v=>v.id===V))V='as';const v=venue();
+ const vs=venuesOf(S);if(!vs.some(v=>v.id===V))V=vs[0]?.id||'';const v=venue();
+ document.querySelectorAll('.filters-row,#plan,.legend,#reg,#reg-h').forEach(x=>x.classList.toggle('no-venue',!v));
+ if(!v){   // no venues yet (bride's side starts empty)
+  $('#venues').innerHTML=`<button class="vbtn add" type="button" id="addV"><i class="bi bi-plus-circle"></i>Add venue</button>`;
+  $('#vhead').innerHTML=`<div class="text-center py-3"><i class="bi bi-buildings" style="font-size:40px;color:var(--rani)"></i><h2 class="mt-2">No venues yet</h2>
+   <p class="text-mute mb-3">Add the hotel, dharamshala or home where your guests will stay, with its rooms. Then tap a room to allot it.</p>
+   <button class="btn btn-primary" type="button" id="addV2"><i class="bi bi-plus-lg"></i>Add venue</button></div>`;
+  stats($('#stats'),[['0','rooms allotted'],['0','guests'],['0','beds free'],['0','checked in']]);return}
  try{sessionStorage.setItem('room-venue',V)}catch(e){}
  $('#venues').innerHTML=vs.map(x=>{const keys=keysOf(S,x),tot=x.rooms.length;return `<button class="vbtn${x.id===V?' active':''}" type="button" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><small>${keys.length} of ${tot} rooms${x.from?' · '+dShort(x.from)+'–'+dShort(x.to):''}</small><div class="bar2"><i style="width:${tot?keys.length/tot*100:0}%"></i></div></button>`}).join('')+
   `<button class="vbtn add" type="button" id="addV"><i class="bi bi-plus-circle"></i>Add venue</button>`;
@@ -233,11 +241,11 @@ $('#vfrm').addEventListener('submit',async e=>{e.preventDefault();
  else{let id=slug(name),i=2;while(id==='as'||S.venues.some(x=>x.id===id))id=slug(name)+'-'+i++;S.venues.push({id,name,address:$('#vAddr').value.trim(),from,to,rooms});V=id}
  vdlg.close();commit()});
 $('#vDel').addEventListener('click',()=>{const v=(S.venues||[]).find(x=>x.id===editing);if(!v)return;vdlg.close();undoMark('rooms');
- Object.keys(S.rooms).forEach(k=>{if(splitKey(k)[0]===v.id)delete S.rooms[k]});S.venues=S.venues.filter(x=>x!==v);V='as';commit()});
+ Object.keys(S.rooms).forEach(k=>{if(splitKey(k)[0]===v.id)delete S.rooms[k]});S.venues=S.venues.filter(x=>x!==v);V='';commit()});
 
 document.addEventListener('click',e=>{
  const vb=e.target.closest('[data-v]');if(vb){V=vb.dataset.v;F.night='all';render();return}
- if(e.target.closest('#addV')){openVenue(null);return}
+ if(e.target.closest('#addV,#addV2')){openVenue(null);return}
  if(e.target.closest('#editV,#editV2')){openVenue(venue());return}
  const ck=e.target.closest('[data-ck]');if(ck){const a=S.rooms[ck.dataset.ck];if(a){a.status=ck.dataset.to;a[ck.dataset.to==='in'?'inAt':'outAt']=new Date().toISOString();commit()}return}
  const n=e.target.closest('[data-n]');if(n){F.night=n.dataset.n;render();return}

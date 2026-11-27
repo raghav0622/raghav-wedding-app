@@ -14,7 +14,8 @@ export const AS = {
 };
 AS.rooms = AS.floors.flatMap(f => [...f.left, ...f.right]).filter(Boolean);
 
-export const venuesOf = data => [AS, ...((data && data.venues) || [])];
+// bride's side has its own venues only (Aggarwal Sadan is the groom's side's)
+export const venuesOf = data => data && data.side === 'bride' ? (data.venues || []) : [AS, ...((data && data.venues) || [])];
 export const keyOf = (v, roomId) => v.id === 'as' ? roomId : `${v.id}~${roomId}`;
 export const splitKey = key => key.includes('~') ? key.split('~') : ['as', key];
 export const venueOfKey = (data, key) => { const [vid] = splitKey(key); return venuesOf(data).find(v => v.id === vid); };
