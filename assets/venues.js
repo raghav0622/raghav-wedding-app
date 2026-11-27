@@ -18,7 +18,7 @@ export const keyOf = (v, roomId) => v.id === 'as' ? roomId : `${v.id}~${roomId}`
 export const splitKey = key => key.includes('~') ? key.split('~') : ['as', key];
 export const venueOfKey = (data, key) => { const [vid] = splitKey(key); return venuesOf(data).find(v => v.id === vid); };
 export const roomOfKey = (data, key) => { const [vid, rid] = splitKey(key); const v = venuesOf(data).find(x => x.id === vid); return v && v.rooms.find(r => r.id === rid); };
-export const roomLabel = r => r ? (r.label || (r.id === 'HALL' ? 'Hall' : /^\d+$/.test(r.id) ? 'Room ' + r.id : r.id)) : '';
+export const roomLabel = r => { if (!r) return ''; const t = r.label || (r.id === 'HALL' ? 'Hall' : r.id); return /^\d+$/.test(t) ? 'Room ' + t : t; };
 export const bedsSum = r => r && r.beds ? String(r.beds).split('+').reduce((a, x) => a + (+x || 0), 0) : 0;
 export const capOf = (data, key, r) => { const c = data && data.cap && data.cap[key]; return (c != null && c !== '') ? +c : (+(r && r.cap) || bedsSum(r)); };
 // list of dates from check-in day to check-out day (inclusive)

@@ -28,6 +28,11 @@ Built with Bootstrap 5.3 + Bootstrap Icons + NProgress (CDN), no build step.
 - Deleting shows **Undo** for 10 seconds.
 - Guests → **Bulk add**: paste one family per line (name, town, phone, people).
 
+## Activity log
+- Every change is recorded in plain words (e.g. “Raghav allotted Room 207 at Aggarwal Sadan to “Sharma family””).
+- Each page has an **Activity** accordion at the bottom (admins only) showing that page's history; Home and Today show everything.
+- Stored in Firestore `log`; admins can read and add, nobody can edit or delete entries.
+
 ## How saving works
 - **Autosave:** every change saves to Firebase by itself within a second.
 - **Live:** other people's changes show up on your screen automatically.

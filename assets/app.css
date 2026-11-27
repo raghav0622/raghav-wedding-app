@@ -263,3 +263,15 @@ body:not(.can-edit) .edit-only{display:none!important}
 .is-loading .hero .stat b{color:transparent;background:#ffffff26;border-radius:8px;width:56%;animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
 .btn .spinner-border{width:1em;height:1em;border-width:.15em}
+
+/* ---------- activity log ---------- */
+.activity .accordion-item{border-radius:18px!important;overflow:hidden;border:1px solid var(--bs-border-color);box-shadow:var(--shadow);background:var(--card-bg)}
+.activity .accordion-button{background:var(--card-bg);color:var(--bs-body-color);font-size:16px;padding:14px 16px;box-shadow:none}
+.activity .accordion-button:not(.collapsed){background:var(--bs-tertiary-bg)}
+.activity .accordion-button:focus{box-shadow:0 0 0 .2rem #f4a30040}
+.act-day{position:sticky;top:0;background:var(--bs-tertiary-bg);font-size:12px;font-weight:700;color:var(--bs-secondary-color);padding:6px 16px;letter-spacing:.02em}
+.act-row{display:flex;gap:12px;padding:10px 16px;border-top:1px solid var(--bs-border-color);align-items:flex-start}
+.act-av{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff;background:linear-gradient(135deg,var(--rani),var(--mari))}
+.act-txt{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.act-meta{font-size:12px;color:var(--bs-secondary-color);margin-top:2px}
+#actList{max-height:420px;overflow:auto}

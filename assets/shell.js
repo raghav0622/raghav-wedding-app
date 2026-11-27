@@ -207,6 +207,43 @@ document.addEventListener('click', e => {
 });
 addEventListener('pageshow', () => NP() && NP().done());
 
+// ---------- Activity accordion (admins only): who did what on this page ----------
+const LOG_SECTIONS = { '/': null, '/today': null, '/schedule': ['schedule'], '/rooms': ['rooms'], '/checklists': ['checklists'],
+  '/contacts': ['contacts'], '/messages': ['messages'], '/tasks': ['tasks'], '/admins': ['admins', 'rooms', 'schedule', 'tasks', 'contacts', 'checklists'] };
+const SECTION_NAME = { rooms: 'Rooms', schedule: 'Schedule', tasks: 'Tasks', contacts: 'Contacts', checklists: 'Checklists', messages: 'Messages', admins: 'Admins' };
+const mainEl = document.querySelector('main');
+let actLimit = 30;
+const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' hr ago';
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
+const esc2 = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const firstName = n => String(n || '').split(/[\s@]/)[0] || 'Someone';
+let act = null;
+if (mainEl && here in LOG_SECTIONS) {
+  act = document.createElement('section');
+  act.className = 'accordion activity edit-only mt-4';
+  act.innerHTML = `<div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#actlog" aria-expanded="false" aria-controls="actlog">
+    <i class="bi bi-clock-history me-2"></i><span class="fw-bold">Activity</span><span class="ms-2 small text-mute" id="actCount"></span></button></h2>
+    <div id="actlog" class="accordion-collapse collapse"><div class="accordion-body p-0"><div id="actList"></div></div></div></div>`;
+  mainEl.appendChild(act);
+}
+function drawActivity() {
+  if (!act || !Store.canEdit()) return;
+  const sec = LOG_SECTIONS[here];
+  const L = Store.logs(sec);
+  act.querySelector('#actCount').textContent = L.length ? `${L.length} change${L.length > 1 ? 's' : ''} · last ${ago(L[0].at)} by ${firstName(L[0].by)}` : 'no changes yet';
+  let day = '';
+  act.querySelector('#actList').innerHTML = L.length ? L.slice(0, actLimit).map(x => {
+    const d = new Date(x.at).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+    const head = d !== day ? (day = d, `<div class="act-day">${d}</div>`) : '';
+    return head + `<div class="act-row"><span class="act-av">${esc2(firstName(x.by)[0] || '?')}</span><div class="act-txt"><b>${esc2(firstName(x.by))}</b> ${esc2(x.text)}
+      <div class="act-meta">${new Date(x.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · ${ago(x.at)}${sec === null || sec.length > 1 ? ' · ' + (SECTION_NAME[x.section] || x.section) : ''}</div></div></div>`;
+  }).join('') + (L.length > actLimit ? '<div class="p-2 text-center"><button class="btn btn-light border btn-sm" type="button" id="actMore">Show more</button></div>' : '')
+    : '<p class="text-mute p-3 mb-0">No changes recorded yet. Every edit made from now on shows up here.</p>';
+  const more = act.querySelector('#actMore'); if (more) more.onclick = () => { actLimit += 50; drawActivity(); };
+}
+Store.on('log', drawActivity); Store.on('status', drawActivity);
+setInterval(drawActivity, 60000);
+
 // ---------- first-paint animation + petals on Home ----------
 setTimeout(() => document.body.classList.add('entered'), 1100);
 if (here === '/' && !reduce) {

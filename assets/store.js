@@ -5,6 +5,7 @@
 // - Messages and admins are written straight away as their own documents.
 // If firebase-config.js is not filled in, the app runs in device-only mode.
 import { firebaseConfig } from './firebase-config.js';
+import { describe } from './audit.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const KEY = 'raghavkimehak:v3';
@@ -114,8 +115,10 @@ export const Store = {
     return d;
   },
   hasPrivate(s, d) { return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
-  set(s, data) {
+  set(s, data, opts = {}) {
     if (!this.canEdit()) return;
+    const before = opts.silent ? null : this.get(s);   // for the activity log
+    const full = data;
     if (PRIVATE[s]) {                              // split private fields out
       const pub = structuredClone(data), priv = {};
       for (const [k, r] of recs(s, pub)) {
@@ -126,6 +129,7 @@ export const Store = {
       data = pub;
     }
     const e = entry(s); noteDeleted(s, e, data); e.data = data; e.dirty = true; writeCache();
+    if (before) this.log(s, describe(s, before, full));
     if (this.canSync()) { clearTimeout(timer); setState('saving'); timer = setTimeout(() => this.flush(), SAVE_DELAY); }
     else emit('status');
   },
@@ -168,7 +172,7 @@ export const Store = {
     user = u;
     const { fs, db } = fb;
     // admins list first (decides what this person may read). Public parts are readable without signing in.
-    if (!u) { cache._admins = []; for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
+    if (!u) { cache._admins = []; cache._log = []; for (const s of ADMIN_ONLY) cache[s] = { data: fresh(s), rev: 0, dirty: false }; }
     else await new Promise(res => {
       let first = true;
       unsub.push(fs.onSnapshot(fs.doc(db, 'config', 'admins'), snap => {
@@ -186,6 +190,11 @@ export const Store = {
       unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => { this._remote(s, snap); got(s); }, err => { fail(err); got(s); }));
     }
     waiting.add('_messages');
+    // live activity log (admins only)
+    if (this.canEdit()) {
+      const lq = fs.query(fs.collection(db, 'log'), fs.orderBy('at', 'desc'), fs.limit(400));
+      unsub.push(fs.onSnapshot(lq, snap => { cache._log = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((x, y) => y.at.localeCompare(x.at) || (y.n || 0) - (x.n || 0)); writeCache(); emit('log'); }, err => console.error('[log]', err)));
+    } else cache._log = [];
     // live messages: everyone can read, only admins post (see firestore.rules)
     const q = fs.query(fs.collection(db, 'messages'), fs.orderBy('at', 'desc'), fs.limit(200));
     unsub.push(fs.onSnapshot(q, snap => {
@@ -277,8 +286,20 @@ export const Store = {
   async setAdmins(list) {
     if (!this.canEdit()) throw new Error('Only admins can change admins');
     const clean = [...new Set(list.map(e => e.trim().toLowerCase()).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))].filter(e => !OWNERS.includes(e));
+    { const old = this.extraAdmins(); this.log('admins', [...clean.filter(e => !old.includes(e)).map(e => `made ${e} an admin`), ...old.filter(e => !clean.includes(e)).map(e => `removed ${e} as admin`)]); }
     if (this.canSync()) { const { fs, db } = fb; await fs.setDoc(fs.doc(db, 'config', 'admins'), { emails: clean, updatedBy: this.who(), updatedAt: new Date().toISOString() }); }
     cache._admins = clean; writeCache(); emit('change'); emit('status');
+  },
+
+  // ---- activity log: who did what, in plain words (admins only) ----
+  logs(sections) { const L = cache._log || []; return sections ? L.filter(x => sections.includes(x.section)) : L.slice(); },
+  log(section, lines) {
+    if (!lines || !lines.length || !this.canEdit()) return;
+    const at = new Date().toISOString(), by = user ? (user.displayName || user.email) : 'You';
+    const rows = lines.map((text, i) => ({ at, by, email: (user?.email || '').toLowerCase(), uid: user?.uid || 'local', section, text, n: i }));
+    cache._log = [...rows.slice().reverse().map(r => ({ ...r, id: 'tmp-' + id() })), ...(cache._log || [])].slice(0, 400);
+    writeCache(); emit('log');
+    if (this.canSync()) { const { fs, db } = fb; rows.forEach(r => { try { fs.addDoc(fs.collection(db, 'log'), r).catch(err => console.error('[log]', err)); } catch (err) { console.error('[log]', err); } }); }
   },
 
   // ---- message board ----
@@ -286,15 +307,18 @@ export const Store = {
   async post(text) {
     if (!this.canEdit()) throw new Error('View only');
     const m = { text, by: this.who(), uid: user?.uid || 'local', at: new Date().toISOString() };
+    this.log('messages', [`posted a message: “${text.length > 80 ? text.slice(0, 80) + '…' : text}”`]);
     if (this.canSync()) { const { fs, db } = fb; await fs.addDoc(fs.collection(db, 'messages'), m); return; }
     m.id = id(); cache._messages = [m, ...(cache._messages || [])]; writeCache(); emit('change');
   },
   async pinMessage(mid, pinned) {
     if (!this.canEdit()) return;
+    { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`${pinned ? 'pinned' : 'unpinned'} the message “${String(m?.text || '').slice(0, 60)}”`]); }
     if (this.canSync()) { const { fs, db } = fb; await fs.updateDoc(fs.doc(db, 'messages', mid), { pinned: !!pinned }); return; }
     const m = (cache._messages || []).find(x => x.id === mid); if (m) m.pinned = !!pinned; writeCache(); emit('change');
   },
   async removeMessage(mid) {
+    { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`deleted the message “${String(m?.text || '').slice(0, 60)}”`]); }
     if (this.canSync()) { const { fs, db } = fb; await fs.deleteDoc(fs.doc(db, 'messages', mid)); return; }
     cache._messages = (cache._messages || []).filter(m => m.id !== mid); writeCache(); emit('change');
   },
