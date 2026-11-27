@@ -25,6 +25,8 @@ const PAGES = [
   { href: '/arrivals', label: 'Arrivals' },
   { href: '/vehicles', label: 'Vehicles' },
   { href: '/food', label: 'Food count' },
+  { href: '/checklists', label: 'Checklists' },
+  { href: '/photos', label: 'Photo checklist' },
   { href: '/contacts', label: 'Contacts', admin: true },
   { href: '/messages', label: 'Messages', admin: true },
   { href: '/tasks', label: 'Tasks', admin: true },
@@ -171,5 +173,16 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = 
 $('#install').addEventListener('click', install);
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
+// entrance animation only on first paint (re-renders stay still)
+setTimeout(() => document.body.classList.add('entered'), 900);
+// falling marigold petals on the Home header
+if (here === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const top = document.querySelector('.top');
+  if (top) {
+    const p = document.createElement('div'); p.className = 'petals'; p.setAttribute('aria-hidden', 'true');
+    p.innerHTML = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 7.3 + (i % 3) * 5) % 100}%;animation-duration:${7 + (i % 5) * 1.6}s;animation-delay:${-(i * 1.1)}s;--dx:${(i % 2 ? 1 : -1) * (20 + (i % 4) * 15)}px"></i>`).join('');
+    top.prepend(p);
+  }
+}
 status();
 Store.init();

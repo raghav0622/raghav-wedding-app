@@ -64,11 +64,12 @@ $('#add').addEventListener('submit',async e=>{e.preventDefault();const v=$('#em'
 document.addEventListener('click',async e=>{const r=e.target.closest('[data-r]');if(!r)return;
  if(await ask(`Remove ${r.dataset.r} as admin? They will become view-only.`,'Remove'))await setList(Store.extraAdmins().filter(x=>x!==r.dataset.r))});
 // ---- backup / restore ----
-const LABEL={guests:'Guests',rooms:'Rooms',arrivals:'Arrivals',vehicles:'Vehicles',schedule:'Schedule',contacts:'Contacts',tasks:'Tasks',shopping:'Shopping',budget:'Budget',shagun:'Shagun'};
+const LABEL={guests:'Guests',rooms:'Rooms',arrivals:'Arrivals',vehicles:'Vehicles',schedule:'Schedule',contacts:'Contacts',tasks:'Tasks',shopping:'Shopping',budget:'Budget',shagun:'Shagun',photos:'Photos',checklists:'Checklists'};
 function allData(){const d={exportedAt:new Date().toISOString(),by:Store.email()};DATA_SECTIONS.forEach(s=>d[s]=Store.get(s));d.messages=Store.messages();return d}
 const flat=v=>Array.isArray(v)?v.map(x=>typeof x==='object'?Object.values(x).filter(Boolean).join(' — '):x).join('; '):v&&typeof v==='object'?JSON.stringify(v):v;
 function rows(s,d){
  if(s==='rooms')return Object.entries(d.rooms||{}).map(([k,a])=>({room:k,...a,guests:(a.guests||[]).join(', ')}));
+ if(s==='checklists')return (d.lists||[]).flatMap(l=>(l.items||[]).map(i=>({list:l.name,function:l.fn||'',item:i.text,done:!!i.done})));
  if(s==='schedule')return (d.events||[]).map(e=>({...e,duties:(e.duties||[]).map(x=>x.job+(x.who?' — '+x.who:'')).join('; ')}));
  return (d.items||[]).map(x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,flat(v)])));
 }

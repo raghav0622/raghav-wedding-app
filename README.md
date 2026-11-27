@@ -11,6 +11,8 @@ Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 - `/rooms` Aggarwal Sadan (10–13 Dec): allotment, desk check-in / check-out, WhatsApp room details, printable list
 - `/arrivals` Arrivals & pickups
 - `/vehicles` Vehicles & trips
+- `/checklists` General checklists (starter lists, progress rings, share on WhatsApp)
+- `/photos` Photo checklist per function (common shots, send list to photographer)
 - `/food` Food headcount per function (from RSVPs + extra)
 - `/contacts` Contacts (admins only)
 - `/messages` Message board (admins only)

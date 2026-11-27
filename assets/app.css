@@ -127,3 +127,96 @@ td.nw{white-space:nowrap}
 }
 @media print{.tabbar,.sheet{display:none!important}body{padding:0}}
 @media(max-width:600px){.head{flex-wrap:wrap}.head input{flex:1 1 100%}.head .btn{flex:1;justify-content:center}}
+
+/* =========================================================
+   Look & motion: marigold garland, soft depth, gentle animation.
+   Everything animates only transform/opacity, and stops under
+   prefers-reduced-motion.
+   ========================================================= */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:vt-out .18s ease both}
+::view-transition-new(root){animation:vt-in .28s cubic-bezier(.2,.8,.2,1) both}
+.nav{view-transition-name:topbar}.tabbar{view-transition-name:tabbar}
+@keyframes vt-out{to{opacity:0;transform:translateY(-6px)}}
+@keyframes vt-in{from{opacity:0;transform:translateY(10px)}}
+
+/* header: deep plum with a slow moving glow + marigold garland edge */
+.top{position:relative;overflow:visible;isolation:isolate;background:linear-gradient(135deg,#2a0f22 0%,#3d1230 45%,#2a0f22 100%);background-size:200% 200%;animation:glow 14s ease-in-out infinite}
+.top::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(60% 80% at 100% 0,#f4a30038,transparent 60%),radial-gradient(50% 70% at 0 100%,#c8155c45,transparent 60%);}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:20px;z-index:2;pointer-events:none;
+ background:
+  radial-gradient(circle at 10px 6px,#ffb000 0 6px,#e07b00 6.5px 7.5px,transparent 8px) 0 0/40px 20px repeat-x,
+  radial-gradient(circle at 30px 6px,#ff7a1a 0 5px,#d85400 5.5px 6.5px,transparent 7px) 0 0/40px 20px repeat-x,
+  radial-gradient(circle at 30px 15px,#2f8a4c 0 2.5px,transparent 3px) 0 0/40px 20px repeat-x;
+ filter:drop-shadow(0 2px 2px #0003)}
+.top+*{padding-top:calc(clamp(22px,3.5vw,48px) + 10px)}
+@keyframes glow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.top h1{animation:title-in .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes title-in{from{opacity:0;transform:translateY(14px);letter-spacing:.02em}to{opacity:1;transform:none}}
+.stat{transition:transform .2s,background .2s;backdrop-filter:blur(4px)}
+.stat b{display:block}
+
+/* falling petals (Home only, added by shell.js) */
+.petals{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.petals i{position:absolute;top:-24px;width:12px;height:16px;border-radius:12px 12px 12px 0;opacity:.85;animation:fall linear infinite}
+.petals i:nth-child(3n){background:#ffb000}.petals i:nth-child(3n+1){background:#ff7a1a}.petals i:nth-child(3n+2){background:#e8407a;width:10px;height:13px}
+@keyframes fall{0%{transform:translate3d(0,-20px,0) rotate(0)}100%{transform:translate3d(var(--dx,40px),340px,0) rotate(540deg);opacity:0}}
+
+/* soft depth on cards and lists */
+.list,.pl,.tl,.sl,.events,.cl,.box,.fc,.card,.gl,.ev,.dlg{box-shadow:0 1px 2px #2a0f220d,0 10px 28px -14px #2a0f2240}
+.gl,.box,.cl,.fc{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.gl:hover,.box:hover{transform:translateY(-2px);box-shadow:0 2px 4px #2a0f2212,0 16px 34px -16px #2a0f2255}
+
+/* entrance: content rises in on first paint only (shell adds .entered) */
+body:not(.entered) main>*,body:not(.entered) .top .stats>*,body:not(.entered) .glance>*,body:not(.entered) .list>li,body:not(.entered) .events>li,body:not(.entered) .cls>*,body:not(.entered) .grid>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+body:not(.entered) main>*:nth-child(2),body:not(.entered) .stats>*:nth-child(2),body:not(.entered) .list>li:nth-child(2),body:not(.entered) .glance>*:nth-child(2),body:not(.entered) .events>li:nth-child(2){animation-delay:.05s}
+body:not(.entered) main>*:nth-child(3),body:not(.entered) .stats>*:nth-child(3),body:not(.entered) .list>li:nth-child(3),body:not(.entered) .glance>*:nth-child(3),body:not(.entered) .events>li:nth-child(3){animation-delay:.1s}
+body:not(.entered) main>*:nth-child(4),body:not(.entered) .stats>*:nth-child(4),body:not(.entered) .list>li:nth-child(4),body:not(.entered) .glance>*:nth-child(4),body:not(.entered) .events>li:nth-child(4){animation-delay:.15s}
+body:not(.entered) main>*:nth-child(n+5),body:not(.entered) .stats>*:nth-child(n+5),body:not(.entered) .list>li:nth-child(n+5),body:not(.entered) .glance>*:nth-child(n+5),body:not(.entered) .events>li:nth-child(n+5){animation-delay:.2s}
+
+/* press feedback */
+.btn,.chip,.ic,.qb,.sbtn,.gl,.room,.sgrid a,.ebar button{transition:transform .12s ease,background-color .2s,color .2s,box-shadow .2s}
+.btn:active,.chip:active,.ic:active,.qb:active,.sbtn:active,.sgrid a:active,.ebar button:active{transform:scale(.95)}
+.room:active,.gl:active{transform:scale(.98)}
+.chip[aria-pressed=true]{animation:chip .25s ease}
+@keyframes chip{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:none}}
+input[type=checkbox]:checked{animation:tick .3s cubic-bezier(.2,1.6,.4,1)}
+@keyframes tick{0%{transform:scale(.6)}100%{transform:scale(1)}}
+li.done,.list>li.done{transition:opacity .3s}
+
+/* dialogs & sheets slide in */
+.ov.on{animation:fade .2s ease both}
+.ov.on .dlg{animation:pop .3s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.98)}}
+.btn{box-shadow:0 1px 0 #ffffff14 inset}
+.btn:not(.ghost):not(.warn){background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 88%,#c8155c) 0%,var(--ink) 100%)}
+@media(max-width:900px){
+ .ov.on .dlg{animation:sheet .32s cubic-bezier(.2,.9,.3,1) both}
+ @keyframes sheet{from{transform:translateY(100%)}}
+ .sheetin{transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.9,.3,1)}
+ .sheet.on .sheetin{transform:none}
+ .sgrid a{animation:none}
+ .sheet.on .sgrid a{animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
+ .sheet.on .sgrid a:nth-child(n+3){animation-delay:.03s}.sheet.on .sgrid a:nth-child(n+5){animation-delay:.06s}.sheet.on .sgrid a:nth-child(n+7){animation-delay:.09s}.sheet.on .sgrid a:nth-child(n+9){animation-delay:.12s}
+ /* tab bar: active pill + icon pop */
+ .tabbar{background:color-mix(in srgb,var(--band) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+ .tabbar a svg,.tabbar button svg{padding:3px 14px;width:52px;height:30px;border-radius:999px;transition:background .25s,transform .25s}
+ .tabbar [aria-current=page] svg{background:#ffc94a26;animation:tabpop .35s cubic-bezier(.2,1.6,.4,1)}
+ @keyframes tabpop{0%{transform:scale(.8)}100%{transform:scale(1)}}
+}
+/* rooms tiles fill smoothly */
+.room .meter div,.prog div,.meter div{transition:width .6s cubic-bezier(.2,.8,.2,1)}
+/* countdown pulse */
+.count div{animation:breathe 4s ease-in-out infinite}
+.count div:nth-child(2){animation-delay:.4s}.count div:nth-child(3){animation-delay:.8s}
+@keyframes breathe{0%,100%{transform:none}50%{transform:translateY(-3px)}}
+
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important}
+ @view-transition{navigation:none}
+ .petals{display:none}
+}
+@media print{.top::after,.petals{display:none}}

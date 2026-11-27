@@ -11,7 +11,7 @@ const KEY = 'raghavkimehak:v3';
 // Private fields (phone numbers, notes) of public pages are stored in a separate
 // admin-only document "<section>__p", so non-admins never receive them.
 const PRIVATE = { guests: ['phone', 'notes'], rooms: ['phone', 'notes'], arrivals: ['phone', 'notes'], vehicles: ['phone'] };
-const BASE = ['rooms', 'tasks', 'schedule', 'contacts', 'guests', 'arrivals', 'budget', 'shagun', 'vehicles', 'shopping'];
+const BASE = ['rooms', 'tasks', 'schedule', 'contacts', 'guests', 'arrivals', 'budget', 'shagun', 'vehicles', 'shopping', 'photos', 'checklists'];
 const SECTIONS = [...BASE, ...Object.keys(PRIVATE).map(s => s + '__p')];
 export const DATA_SECTIONS = BASE;
 // Admins (signed in with Google) can change everything and see all private data.
@@ -35,6 +35,8 @@ const DEFAULTS = {
   shagun: () => ({ items: [] }),
   vehicles: () => ({ items: [] }),
   shopping: () => ({ items: [] }),
+  photos: () => ({ items: [] }),
+  checklists: () => ({ lists: [] }),
   schedule: () => ({ events: [
     { id: id(), date: '2026-12-09', time: '', title: 'Haldi', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },
     { id: id(), date: '2026-12-10', time: '', title: 'Baan', venue: 'Mitruka Bhawan, Hanumangarh Town', notes: '' },

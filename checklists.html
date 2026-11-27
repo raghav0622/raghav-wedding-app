@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2a0f22">
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;R Wedding">
+<title>Checklists · #RAGHAVKIMEHAK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+.newl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,170px) auto;gap:8px;margin-bottom:16px}
+.cls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;align-items:start}
+.cl{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
+.cl .hd{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px}
+@property --p{syntax:"<number>";inherits:false;initial-value:0}
+.ring{--p:0;width:48px;height:48px;border-radius:50%;background:conic-gradient(var(--pink) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center;transition:--p .6s}
+.ring span{width:38px;height:38px;border-radius:50%;background:var(--card);display:grid;place-items:center;font:700 13px Mukta,sans-serif}
+.cl.full .ring{background:var(--com)}
+.cl .hd b{display:block;font:400 21px/1.15 "Rozha One",serif;overflow-wrap:anywhere}
+.cl .hd small{font-size:13px;color:var(--mute)}
+.chev{width:20px;height:20px;transition:transform .25s;color:var(--mute)}
+.cl.open .chev{transform:rotate(180deg)}
+.body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
+.cl.open .body{grid-template-rows:1fr}
+.body>div{overflow:hidden}
+.items{list-style:none;margin:0;padding:0 6px}
+.items li{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;align-items:center;border-top:1px solid var(--line);min-height:50px}
+.items input[type=checkbox]{width:24px;height:24px;min-height:0;margin:0 auto;accent-color:var(--pink);cursor:pointer}
+.items .tx{font-size:16px;line-height:1.3;overflow-wrap:anywhere;padding:6px 0}
+.items li.done .tx{text-decoration:line-through;color:var(--mute)}
+.x{all:unset;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;color:var(--mute);font-size:20px}
+.addi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.addi input{min-height:42px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 12px}
+.tools .btn{min-height:38px;font-size:13px;padding:0 12px}
+@media(max-width:600px){.newl{grid-template-columns:minmax(0,1fr) auto}.newl select{grid-column:1/-1;grid-row:2}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>Checklists</h1>
+  <p class="sub" id="sum">Anything to tick off — bags to pack, things to carry, jobs before leaving.</p>
+</header>
+<main class="band">
+  <form class="newl edit-only" id="newl" autocomplete="off">
+    <input id="lName" placeholder="New checklist — e.g. Jaimala bag" aria-label="Checklist name" required>
+    <select id="lFn" aria-label="For function"></select>
+    <button class="btn" type="submit">Create</button>
+  </form>
+  <div class="filters edit-only" id="starters"></div>
+  <div class="cls" id="lists"></div>
+</main>
+<script type="module">
+import { Store } from '/assets/store.js';
+import { ask, undoMark } from '/assets/shell.js';
+import { $, esc, waLink } from '/assets/ui.js';
+// optional starter lists (fully editable after adding)
+const STARTERS={
+ 'Haldi samagri':['Haldi','Besan','Dahi','Chandan','Gulab jal','Thaali & katoris','Old towels','Yellow dupattas','Marigold flowers'],
+ 'Jaimala bag':['Both jaimalas','Safety pins','Tissues','Water bottle','Phone charger','Perfume','Comb & hair pins'],
+ 'Before leaving home':['Lights & fans off','Gas off','Main door locked','Keys with','Jewellery bag','Shagun envelopes','Phone chargers'],
+ 'Bride’s bag':['Lehenga & dupatta','Jewellery box','Footwear','Makeup kit','Safety pins','Medicines','Snacks & water'],
+ 'Groom’s bag':['Sherwani & safa','Mojdi','Kalgi & sehra','Sword / kataar','Handkerchief','Perfume','Shagun envelopes'],
+};
+let C=Store.get('checklists'), open=new Set(JSON.parse(sessionStorage.getItem('cl-open')||'[]'));
+const fns=()=>[...new Set((Store.get('schedule').events||[]).map(e=>e.title))];
+const keep=()=>{try{sessionStorage.setItem('cl-open',JSON.stringify([...open]))}catch(e){}};
+const chev='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+function render(){
+ const L=C.lists||[],edit=Store.canEdit();
+ const fo='<option value="">Any function</option>'+fns().map(f=>`<option>${esc(f)}</option>`).join('');
+ if($('#lFn').dataset.h!==fo){$('#lFn').innerHTML=fo;$('#lFn').dataset.h=fo}
+ const tot=L.reduce((s,l)=>s+(l.items||[]).length,0),dn=L.reduce((s,l)=>s+(l.items||[]).filter(i=>i.done).length,0);
+ $('#sum').textContent=L.length?`${L.length} checklists · ${dn} of ${tot} ticked`:'Anything to tick off — bags to pack, things to carry, jobs before leaving.';
+ const names=new Set(L.map(l=>l.name));
+ $('#starters').innerHTML=Object.keys(STARTERS).filter(n=>!names.has(n)).map(n=>`<button class="chip" type="button" data-st="${esc(n)}">+ ${esc(n)}</button>`).join('');
+ $('#lists').innerHTML=L.length?L.map(l=>{const it=l.items||[],d=it.filter(i=>i.done).length,pct=it.length?Math.round(d/it.length*100):0,o=open.has(l.id);
+  return `<article class="cl ${o?'open':''} ${it.length&&d===it.length?'full':''}" data-l="${esc(l.id)}">
+   <button class="hd" type="button" data-tog="${esc(l.id)}" aria-expanded="${o}"><span class="ring" style="--p:${pct}"><span>${it.length&&d===it.length?'✓':pct+'%'}</span></span>
+    <span><b>${esc(l.name)}</b><small>${d}/${it.length} done${l.fn?' · '+esc(l.fn):''}</small></span>${chev}</button>
+   <div class="body"><div>
+    <ul class="items">${it.map(i=>`<li class="${i.done?'done':''}"><input type="checkbox" data-c="${esc(l.id)}|${esc(i.id)}" ${i.done?'checked':''} ${edit?'':'disabled'} aria-label="Done"><span class="tx">${esc(i.text)}</span>${edit?`<button class="x" type="button" data-x="${esc(l.id)}|${esc(i.id)}" aria-label="Remove item">×</button>`:'<span></span>'}</li>`).join('')}</ul>
+    ${edit?`<form class="addi" data-add="${esc(l.id)}"><input placeholder="Add item" aria-label="Add item to ${esc(l.name)}"><button class="btn" type="submit">Add</button></form>`:''}
+    <div class="tools">${edit?`<button class="btn ghost" type="button" data-reset="${esc(l.id)}">Untick all</button><button class="btn ghost" type="button" data-ren="${esc(l.id)}">Rename</button><button class="btn warn" type="button" data-dl="${esc(l.id)}">Delete list</button>`:''}
+     <a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink('',`*${l.name}*\n`+it.map(i=>`${i.done?'✅':'⬜'} ${i.text}`).join('\n')))}">Share</a></div>
+   </div></div></article>`}).join(''):`<p class="empty">No checklists yet${edit?' — create one above or tap a starter.':'.'}</p>`}
+const commit=()=>{Store.set('checklists',C);render()};
+const list=id=>(C.lists||[]).find(l=>l.id===id);
+
+$('#newl').addEventListener('submit',e=>{e.preventDefault();const n=$('#lName').value.trim();if(!n)return;const id=Store.newId();
+ (C.lists||=[]).unshift({id,name:n,fn:$('#lFn').value,items:[]});open.add(id);keep();$('#lName').value='';commit();
+ setTimeout(()=>document.querySelector(`[data-add="${id}"] input`)?.focus(),50)});
+document.addEventListener('click',async e=>{
+ const t=e.target.closest('[data-tog]');if(t){const id=t.dataset.tog;open.has(id)?open.delete(id):open.add(id);keep();
+  const art=t.closest('.cl');art.classList.toggle('open');t.setAttribute('aria-expanded',art.classList.contains('open'));return}
+ if(!Store.canEdit())return;
+ const st=e.target.closest('[data-st]');if(st){const n=st.dataset.st,id=Store.newId();(C.lists||=[]).unshift({id,name:n,fn:'',items:STARTERS[n].map(x=>({id:Store.newId(),text:x,done:false}))});open.add(id);keep();commit();return}
+ const x=e.target.closest('[data-x]');if(x){const [lid,iid]=x.dataset.x.split('|');const l=list(lid);if(l){undoMark('checklists');l.items=l.items.filter(i=>i.id!==iid);commit()}return}
+ const r=e.target.closest('[data-reset]');if(r){const l=list(r.dataset.reset);if(l){undoMark('checklists');l.items.forEach(i=>i.done=false);commit()}return}
+ const dl=e.target.closest('[data-dl]');if(dl){undoMark('checklists');C.lists=C.lists.filter(l=>l.id!==dl.dataset.dl);commit();return}
+ const rn=e.target.closest('[data-ren]');if(rn){const l=list(rn.dataset.ren);if(!l)return;const art=rn.closest('.cl');const b=art.querySelector('.hd b');
+  const inp=document.createElement('input');inp.value=l.name;inp.setAttribute('aria-label','Checklist name');b.replaceWith(inp);inp.focus();
+  const done=()=>{const v=inp.value.trim();if(v&&v!==l.name){l.name=v;commit()}else render()};inp.addEventListener('blur',done);inp.addEventListener('keydown',k=>{if(k.key==='Enter'){k.preventDefault();inp.blur()}});
+  inp.addEventListener('click',k=>k.stopPropagation())}});
+document.addEventListener('change',e=>{const c=e.target.closest('[data-c]');if(!c||!Store.canEdit())return;const [lid,iid]=c.dataset.c.split('|');
+ const i=(list(lid)?.items||[]).find(x=>x.id===iid);if(i){i.done=c.checked;commit()}});
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-add]');if(!f)return;e.preventDefault();const inp=f.querySelector('input'),v=inp.value.trim();if(!v)return;
+ const l=list(f.dataset.add);if(!l)return;l.items.push({id:Store.newId(),text:v,done:false});commit();setTimeout(()=>document.querySelector(`[data-add="${l.id}"] input`)?.focus(),20)});
+Store.on('change',()=>{C=Store.get('checklists');if(!document.activeElement?.closest?.('[data-add],.hd'))render()});
+Store.on('status',()=>{if(!document.activeElement?.closest?.('[data-add],.hd'))render()});
+render();
+</script>
+</body>
+</html>
