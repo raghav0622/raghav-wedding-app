@@ -118,6 +118,12 @@ export const Store = {
   _tidy() {
     if (!this.canEdit() || this.mode !== 'cloud') return;
     for (const s of Object.keys(PRIVATE)) if (this.hasPrivate(s, entry(s).data)) this.set(s, this.get(s), { silent: true });
+    // one-time fixes to saved data (each runs once, then is remembered in rooms.fixes)
+    const R = this.get('rooms'), fixes = R.fixes || [];
+    if (!fixes.includes('swap-210-211')) {      // Aggarwal Sadan: 210 and 211 were the wrong way round
+      for (const m of [R.rooms ||= {}, R.cap ||= {}]) { const a = m['210'], b = m['211']; delete m['210']; delete m['211']; if (a !== undefined) m['211'] = a; if (b !== undefined) m['210'] = b; }
+      R.fixes = [...fixes, 'swap-210-211']; this.set('rooms', R);
+    }
   },
   hasPrivate(s, d) { return !!PRIVATE[s] && recs(s, d).some(([, r]) => PRIVATE[s].some(f => Array.isArray(r[f]) ? r[f].length : r[f])); },
   set(s, data, opts = {}) {
