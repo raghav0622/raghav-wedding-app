@@ -37,6 +37,9 @@ h2{font:400 26px/1.1 "Rozha One",serif;margin:0 0 12px}
 .gtag{color:#ffc94a;font:400 18px "Rozha One",serif;margin:0}
 .gsub{color:#e9c9d9;margin:0 0 22px}
 .gbtn{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:54px;border:0;border-radius:12px;background:#fff;color:#1f1f1f;font:700 17px Mukta,sans-serif;cursor:pointer;margin-bottom:16px}
+.toast{position:fixed;left:50%;bottom:16px;transform:translate(-50%,140%);width:min(520px,calc(100% - 24px));background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;font-size:15px;z-index:30;transition:transform .25s}
+.toast.on{transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
 .viewonly .edit-only{display:none!important}
 .row{display:flex;gap:8px;align-items:center}
 .top{background:var(--band);color:#fbeef5;padding-bottom:24px;background-image:radial-gradient(circle at 100% 0,#f4a30033 0,transparent 45%),radial-gradient(circle at 0 100%,#c8155c40 0,transparent 50%)}

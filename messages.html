@@ -30,7 +30,6 @@
     <textarea id="txt" maxlength="2000" placeholder="Write a message — e.g. Halwai arriving 7 AM on 11 Dec" aria-label="Message"></textarea>
     <div class="row"><span class="note" id="pmsg" style="margin:0"></span><button class="btn" type="submit">Post</button></div>
   </form>
-  <div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn ghost" id="reload" type="button">Refresh messages</button></div>
   <ul class="board" id="board"></ul>
 </main>
 
@@ -46,7 +45,6 @@ function render(){const M=Store.messages();
 $('#post').addEventListener('submit',async e=>{e.preventDefault();const t=$('#txt').value.trim();if(!t)return;
  $('#pmsg').textContent='Posting…';
  try{await Store.post(t);$('#txt').value='';$('#pmsg').textContent=''}catch(err){$('#pmsg').textContent='Could not post: '+(err.code||err.message)}});
-$('#reload').addEventListener('click',async()=>{try{await Store.refetchMessages()}catch(e){}});
 document.addEventListener('click',async e=>{const x=e.target.closest('[data-x]');if(!x)return;
  if(await ask('Delete this message for everyone?','Delete')){try{await Store.removeMessage(x.dataset.x)}catch(err){}}});
 Store.on('change',render);Store.on('status',render);

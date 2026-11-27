@@ -28,7 +28,7 @@
     <span style="--c:var(--comT)">Checked in</span>
     <span style="--c:var(--card)">Vacant</span>
   </div>
-  <p class="note"><span class="edit-only">Tap any room to allot it, then press <b>Save</b> at the top to share with the family. </span> Bed notation is as on the plan (1+1 = 2 persons, 2+1 = 3, 2+2 = 4, 2+2+2 = 6). Set your own capacity for the Hall and Office.</p>
+  <p class="note"><span class="edit-only">Tap any room to allot it — it saves by itself. </span> Bed notation is as on the plan (1+1 = 2 persons, 2+1 = 3, 2+2 = 4, 2+2+2 = 6). Set your own capacity for the Hall and Office.</p>
 </main>
 
 <section class="band" style="padding-top:0">
@@ -78,7 +78,7 @@ const NIGHTS=['all','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12
 const STATS=[['reserved','Reserved'],['in','Checked in']];
 let S=Store.get('rooms'), F={night:'all',q:''}, cur=null;
 Store.on('change',()=>{S=Store.get('rooms');render()});
-Store.on('status',()=>{if(!Store.dirty()){S=Store.get('rooms');render()}});
+Store.on('status',()=>render());
 
 const bedsSum=id=>{const b=BY[id].beds;return b?b.split('+').reduce((a,x)=>a+ +x,0):0};
 const capOf=id=>(S.cap[id]!=null&&S.cap[id]!=='')?+S.cap[id]:bedsSum(id);

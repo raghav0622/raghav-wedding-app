@@ -1,4 +1,4 @@
-// Shared navigation, Google login screen, Save / Refetch bar.
+// Shared navigation, Google login screen and autosave status.
 // Add new pages to PAGES. `admin: true` hides the link for view-only people.
 // A page whose <body> has data-admin-only is blocked for view-only people.
 import { Store } from './store.js';
@@ -19,9 +19,8 @@ const nav = document.createElement('nav');
 nav.className = 'nav';
 nav.innerHTML = '<a class="brand" href="/">#RAGHAVKIMEHAK</a><div class="links"></div>' +
   '<div class="sync"><span id="syncMsg" aria-live="polite"></span>' +
-  '<button class="sbtn" id="refetch" type="button">Refetch</button>' +
-  '<button class="sbtn main" id="save" type="button">Save</button>' +
-  '<button class="sbtn" id="auth" type="button"></button></div>';
+  '<button class="sbtn main" id="retry" type="button" hidden>Retry</button>' +
+  '<button class="sbtn" id="auth" type="button">Sign out</button></div>';
 document.body.prepend(nav);
 const $ = s => nav.querySelector(s);
 
@@ -75,15 +74,19 @@ export function ask(text, yes) {
 const msg = t => { $('#syncMsg').textContent = t; };
 const fmt = iso => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
+// ---- small notice (e.g. someone else edited at the same time) ----
+const toast = document.createElement('div');
+toast.className = 'toast'; toast.setAttribute('role', 'status');
+document.body.appendChild(toast);
+let tt = null;
+Store.on('notice', t => { toast.textContent = t; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 6000); });
+
 function status() {
   const cloud = Store.mode === 'cloud', u = Store.user(), edit = Store.canEdit();
   document.body.classList.toggle('viewonly', !edit);
   gate.classList.toggle('on', cloud && Store.ready() && !u);
-  $('#refetch').hidden = !(cloud && u);
-  $('#save').hidden = !(cloud && u && edit);
   $('#auth').hidden = !(cloud && u);
-  $('#auth').textContent = 'Sign out';
-  $('#save').disabled = !Store.dirty();
+  $('#retry').hidden = !(cloud && u && Store.state() === 'error');
   drawLinks();
   const main = document.querySelector('main');
   if (adminOnly && main) {
@@ -92,37 +95,22 @@ function status() {
     if (blocked && !block.isConnected) main.after(block);
     if (!blocked) block.remove();
   }
-  if (!cloud) return msg('Device-only mode');
+  if (!cloud) return msg('Saved on this device');
   if (!u) return msg('');
-  if (!edit) return msg('View only · ' + (u.email || ''));
-  if (Store.dirty()) return msg('Unsaved changes');
+  if (!edit) return msg('View only · live');
+  const st = Store.state();
+  if (st === 'saving') return msg('Saving…');
+  if (st === 'error') return msg('Not saved (' + Store.error() + ')');
   const ls = Store.lastSaved();
-  msg(ls ? `Saved ${fmt(ls.at)} · ${ls.by}` : 'Up to date');
+  msg(st === 'saved' ? 'All changes saved ✓' : ls ? `Last change ${fmt(ls.at)} · ${ls.by}` : 'Live');
 }
 Store.on('status', status);
 Store.on('error', e => msg('Cloud error: ' + (e.code || e.message || e)));
 
 $('#auth').addEventListener('click', async () => {
-  if (Store.dirty() && Store.canEdit() && !(await ask('You have unsaved changes. Sign out anyway?', 'Sign out'))) return;
   try { await Store.signOut(); } catch (e) { msg('Sign-out failed'); }
 });
-$('#save').addEventListener('click', async () => {
-  msg('Saving…');
-  try {
-    const r = await Store.save();
-    if (r.conflict.length) {
-      const over = await ask('Someone else saved newer changes since you last refetched. Overwrite them with yours, or cancel and Refetch first?', 'Overwrite');
-      if (over) await Store.save(true);
-    }
-    status();
-  } catch (e) { msg('Save failed: ' + (e.code || e.message)); }
-});
-$('#refetch').addEventListener('click', async () => {
-  if (Store.dirty() && Store.canEdit() && !(await ask('You have unsaved changes on this phone. Refetch will replace them with the saved version.', 'Refetch anyway'))) return;
-  msg('Fetching…');
-  try { await Store.refetch(); } catch (e) { msg('Refetch failed: ' + (e.code || e.message)); }
-});
-window.addEventListener('beforeunload', e => { if (Store.mode === 'cloud' && Store.canEdit() && Store.dirty()) { e.preventDefault(); e.returnValue = ''; } });
+$('#retry').addEventListener('click', () => Store.retry());
 
 status();
 Store.init();

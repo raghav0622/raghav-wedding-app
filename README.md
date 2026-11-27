@@ -19,10 +19,9 @@ Plain HTML/CSS/JS, no build step. Data is stored in Firebase Firestore.
 - Anyone else who signs in is **view only** (no Tasks, no editing, no posting).
 
 ## How saving works
-- Changes are kept on your phone straight away.
-- **Save** (top bar) sends them to Firebase so the family sees them.
-- **Refetch** pulls the latest saved version.
-- If two people edit at once, Save warns before overwriting.
+- **Autosave:** every change saves to Firebase by itself within a second.
+- **Live:** other people's changes show up on your screen automatically.
+- If two admins change the same page at the same moment, the later one sees a notice and the page shows the saved version.
 
 ## One-time setup
 1. **Firebase** (console.firebase.google.com)
