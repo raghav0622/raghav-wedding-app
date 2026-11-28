@@ -23,17 +23,51 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js" defer></script>
 <style>
-.paper{background:#fff;color:#1a0a14;border-radius:16px;padding:24px;box-shadow:var(--shadow)}
-.paper h2{font:400 26px/1.1 "Rozha One",serif;margin:0 0 4px;color:#1a0a14}
-.paper .sub{color:#555;margin:0 0 10px;font-size:14px}
-.paper table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:8px}
-.paper th,.paper td{border:1px solid #ccc;padding:6px 8px;text-align:start;vertical-align:top;color:#1a0a14}
-.paper th{background:#f6eef2;font-size:13px}
-.paper .card2{border:2px solid #f4a300;border-radius:14px;padding:20px;text-align:center}
-.paper .card2 .ev{margin:10px 0;padding-top:8px;border-top:1px dashed #ddd}
-.paper .card2 b{font:400 20px "Rozha One",serif}
+.paper{background:#fffdfb;color:#2a0f22;border-radius:16px;padding:22px 16px 18px;box-shadow:var(--shadow)}
+.paper h2{font:400 26px/1.1 "Rozha One",serif;margin:0 0 4px;color:#2a0f22}
+.paper .sub{color:#6f5566;margin:0 0 10px;font-size:14px}
+.paper table{width:100%;border-collapse:collapse;font-size:13px;margin:0 0 8px}
+.paper th,.paper td{border:1px solid #e0d0d8;padding:6px 8px;text-align:start;vertical-align:top;color:#2a0f22;overflow-wrap:anywhere}
+.paper th{background:#f6eef2;font-size:12px;font-weight:700}
 .pg{break-after:page}.pg:last-child{break-after:auto}
-@media print{.paper{box-shadow:none;padding:0}main.page{padding:0}}
+.pg>h2{break-after:avoid;page-break-after:avoid}
+.sheet-head{text-align:center;margin:0 0 16px}
+.sheet-head .mark{margin:0;color:#c8155c;font:400 15px/1 "Rozha One",serif;letter-spacing:.06em}
+.sheet-head .mark i{font-family:Mukta,sans-serif;font-style:italic;font-weight:500;font-size:.72em;margin:0 3px;color:#a05a7a;letter-spacing:0}
+.sheet-head h2{font:400 clamp(28px,7vw,36px)/1.05 "Rozha One",serif;margin:6px 0 4px;color:#2a0f22}
+.sheet-head .meta{margin:0;color:#6f5566;font-size:13.5px}
+.sheet-head .rule{width:56px;height:2px;margin:10px auto 8px;border:0;background:#f4a300}
+.sheet-head .showing{margin:0;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8c1b4f}
+.day{margin:0 0 16px}
+.day h3{margin:0 0 6px;font:400 20px/1.15 "Rozha One",serif;color:#2a0f22;break-after:avoid;page-break-after:avoid}
+.paper table.sched{table-layout:auto;width:100%;margin:0;font-size:13px;line-height:1.35;break-before:avoid;page-break-before:avoid}
+.paper table.sched th,.paper table.sched td{border:0;border-bottom:1px solid #eadde4;padding:7px 8px}
+.paper table.sched thead{display:table-header-group}
+.paper table.sched th{background:#f7eef3;color:#5c2340;font:700 11px/1.2 Mukta,sans-serif;letter-spacing:.05em;text-transform:uppercase;border-bottom:2px solid #e4c36a;padding:7px 8px 6px}
+.paper table.sched tbody tr:nth-child(even) td{background:#fbf7f8}
+.paper table.sched th.t,.paper table.sched td.t{width:1%;white-space:nowrap;text-align:end;padding-inline-end:12px;font-variant-numeric:tabular-nums}
+.paper table.sched th.sd,.paper table.sched td.sd{width:1%;white-space:nowrap}
+.paper table.sched th.v,.paper table.sched td.place{width:22%}
+@media screen and (max-width:480px){.paper{padding:16px 8px 14px}}
+.paper table.sched .when{display:block;font-weight:700;font-size:12px;line-height:1.25;white-space:nowrap}
+.paper table.sched .when.end{font-weight:500;color:#6f5566;font-size:11px}
+.paper table.sched .when.none{font-weight:500;color:#6f5566}
+.paper table.sched .fn{display:block;font-weight:700;font-size:14.5px;line-height:1.25;overflow-wrap:anywhere}
+.paper table.sched .dress{display:block;margin-top:2px;font-weight:500;font-size:12px;line-height:1.3;color:#6f5566;overflow-wrap:anywhere}
+.paper table.sched .side{font-weight:700;font-size:12px;letter-spacing:.01em}
+.paper table.sched td.place{overflow-wrap:anywhere;font-size:12.5px}
+.foot{margin:4px 0 0;text-align:center;font-size:12px;color:#6f5566}
+@media print{
+  @page{size:A4 portrait;margin:14mm 12mm 16mm}
+  .paper{box-shadow:none;padding:0;border-radius:0;background:#fff}
+  main.page{padding:0!important;max-width:none!important}
+  .paper thead{display:table-header-group}
+  .paper tr,.paper th,.paper td{break-inside:avoid;page-break-inside:avoid}
+  .paper th,.paper table.sched tbody tr:nth-child(even) td,.sheet-head .rule{
+    -webkit-print-color-adjust:exact;print-color-adjust:exact
+  }
+  .sheet-head{break-after:avoid;page-break-after:avoid;break-inside:avoid}
+}
 </style>
 </head>
 <body data-admin-only>
@@ -46,17 +80,30 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import '/assets/shell.js';
-import { $, esc, dLong, t12, chips, sideOk } from '/assets/ui.js';
+import { $, esc, dd, dLong, t12, chips, sideOk, getSide } from '/assets/ui.js';
 import { venuesOf, keyOf } from '/assets/venues.js';
 const KINDS=[['programme','Guest programme card'],['duties','Duties & nek per function'],['rooms','Room lists']];
 let K=new URLSearchParams(location.search).get('k')||'programme';
 const evs=()=>(Store.get('schedule').events||[]).filter(e=>e.status!=='cancelled'&&sideOk(e)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
 const tbl=(head,rows)=>`<table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c??'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const sideShort=e=>e.side==='groom'?'Groom':e.side==='bride'?'Bride':'Both';
+const showing=()=>{const s=getSide();return s==='groom'?"Groom's side":s==='bride'?"Bride's side":s==='all'?'All functions':'Joint functions'};
+const dayTitle=d=>dd(d).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const timeHtml=e=>{if(!e.time)return '<span class="when none">—</span>';let h=`<span class="when">${esc(t12(e.time))}</span>`;if(e.end)h+=`<span class="when end">to ${esc(t12(e.end))}</span>`;return h};
+function programmeSheet(){
+ const list=evs().filter(e=>!e.private);
+ const venue=list.some(e=>(e.venue||'').trim());
+ const head=`<header class="sheet-head"><p class="mark">#RAGHAV<i>ki</i>MEHAK</p><h2>Er. Raghav &amp; Er. Mehak</h2><p class="meta">9–12 December 2026 · Sri Ganganagar</p><hr class="rule"><p class="showing">Showing: ${esc(showing())}</p></header>`;
+ if(!list.length)return head+'<p class="sub">No functions on this programme.</p>';
+ const days=[];
+ for(const e of list){const g=days.find(x=>x.date===e.date);if(g)g.events.push(e);else days.push({date:e.date,events:[e]})}
+ const cols=venue?'<col class="c-time"><col class="c-fn"><col class="c-side"><col class="c-venue">':'<col class="c-time"><col class="c-fn"><col class="c-side">';
+ const th=venue?'<th class="t">Time</th><th>Function</th><th class="sd">Side</th><th class="v">Venue</th>':'<th class="t">Time</th><th>Function</th><th class="sd">Side</th>';
+ return head+days.map(g=>`<section class="day"><h3>${esc(dayTitle(g.date))}</h3><table class="sched${venue?'':' no-venue'}"><colgroup>${cols}</colgroup><thead><tr>${th}</tr></thead><tbody>${g.events.map(e=>`<tr><td class="t">${timeHtml(e)}</td><td><span class="fn">${esc(e.title)}</span>${e.dress?`<span class="dress">Dress: ${esc(e.dress)}</span>`:''}</td><td class="sd"><span class="side">${esc(sideShort(e))}</span></td>${venue?`<td class="place">${esc(e.venue||'')}</td>`:''}</tr>`).join('')}</tbody></table></section>`).join('')+`<p class="foot">Programme &amp; maps: ${esc(location.host)}/guest</p>`;
+}
 function render(){
  chips($('#kinds'),KINDS,K,'k');let h='';
- if(K==='programme')h=`<div class="card2"><p style="margin:0;color:#c8155c;font:400 16px 'Rozha One',serif">#RAGHAV<i style="font-family:Mukta,sans-serif;font-size:.7em;margin:0 2px;color:#a05a7a">ki</i>MEHAK</p><h2 style="font-size:34px">Er. Raghav &amp; Er. Mehak</h2><p class="sub">With joy, we invite you</p>
-  ${evs().filter(e=>!e.private).map(e=>`<div class="ev"><b>${esc(e.title)}</b><div>${dLong(e.date)}${e.time?' · '+t12(e.time):''}</div><div class="sub" style="margin:0">${esc(e.venue||'')}</div>${e.dress?`<div class="sub" style="margin:0">Dress: ${esc(e.dress)}</div>`:''}</div>`).join('')}
-  <p class="sub" style="margin-top:12px">Programme &amp; maps: ${esc(location.host)}/guest</p></div>`;
+ if(K==='programme')h=programmeSheet();
  else if(K==='duties')h=evs().map(e=>`<div class="pg"><h2>${esc(e.title)}</h2><p class="sub">${dLong(e.date)}${e.time?' · '+t12(e.time):''}${e.end?' to '+t12(e.end):''} · ${esc(e.venue||'')}</p>
   ${(e.duties||[]).length?tbl(['Job','Person','✓'],e.duties.map(x=>[x.job,x.who,''])):'<p class="sub">No duties listed — add them on the Schedule page.</p>'}${(e.nek||[]).length?`<h3 style="font:400 20px 'Rozha One',serif;margin:14px 0 6px">Nek / rasam</h3>`+tbl(['Nek / rasam','Who','Shagun ₹','Remarks','✓'],e.nek.map(x=>[x.item,x.who,+x.amt?Math.round(x.amt).toLocaleString('en-IN'):'',x.remarks,x.done?'✓':'']))+`<p class="sub">Total shagun: ₹${e.nek.reduce((s,x)=>s+(+x.amt||0),0).toLocaleString('en-IN')}</p>`:''}${e.notes?`<p>${esc(e.notes)}</p>`:''}</div>`).join('')||'<p>No functions yet.</p>';
  else{const RS=Store.get('rooms'),R=RS.rooms||{};
@@ -65,6 +112,7 @@ function render(){
  $('#out').innerHTML=h}
 document.addEventListener('click',e=>{const k=e.target.closest('[data-k]');if(k){K=k.dataset.k;history.replaceState(null,'','?k='+K);render()}});
 $('#go').addEventListener('click',()=>window.print());
+addEventListener('sidechange',render);
 Store.on('change',render);Store.on('status',render);render();
 </script>
 </body>
