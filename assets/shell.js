@@ -119,7 +119,11 @@ function drawDataSide(adm, canSwitch) {
   const hero = document.querySelector('.hero .container'); if (!hero) return;
   if (!adm) { if (dsEl) { dsEl.remove(); dsEl = null; } return; }
   if (!dsEl) { dsEl = document.createElement('div'); dsEl.className = 'data-side'; hero.querySelector('h1').after(dsEl);
-    dsEl.addEventListener('click', e => { const b = e.target.closest('[data-ds]'); if (b && b.dataset.ds !== Store.dataSide()) Store.setDataSide(b.dataset.ds); }); }
+    dsEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-ds]'); if (!b || b.dataset.ds === Store.dataSide()) return;
+      if (getSide() !== 'all') setSide(b.dataset.ds);
+      Store.setDataSide(b.dataset.ds);
+    }); }
   const s = Store.dataSide(), L = { groom: "Groom's side", bride: "Bride's side" };
   const html = canSwitch
     ? `<div class="ds-switch" role="group" aria-label="Whose list">${['groom', 'bride'].map(k => `<button type="button" data-ds="${k}" class="${k === s ? 'on' : ''}" aria-pressed="${k === s}"><i class="bi bi-${k === 'groom' ? 'person-hearts' : 'flower1'}"></i>${L[k]}</button>`).join('')}</div>`
@@ -487,7 +491,7 @@ Store.on('status', () => {
   menu.addEventListener('click', e => {
     const b = e.target.closest('[data-um]'); if (!b) return;
     const k = b.dataset.um;
-    if (k === 'view') { setSide(b.dataset.v); status(); return; }      // keep the menu open to show the change
+    if (k === 'view') { setSide(b.dataset.v); if (b.dataset.v === 'groom' || b.dataset.v === 'bride') Store.setDataSide(b.dataset.v); status(); return; }      // keep the menu open to show the change
     close();
     if (k === 'out') $('#auth').click();
     else if (k === 'install') install();
@@ -517,7 +521,7 @@ function drawRefused() {
   const parts = Store.refusedParts(); let el = document.getElementById('refusedBar');
   if (!parts.length) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'refusedBar'; el.className = 'refused-bar'; el.setAttribute('role', 'status'); document.querySelector('main')?.before(el); }
-  const which = parts.map(p => p === 'schedule_g' ? "groom's side" : "bride's side").join(' and ');
-  el.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i><div><b>Some functions couldn't load</b> — the ${which} programme was refused by the database. Admins: publish the latest Firestore rules.</div>`;
+  const name = p => p === 'schedule_g' ? "groom's side programme" : p === 'schedule_b' ? "bride's side programme" : p;
+  el.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i><div><b>The database refused ${parts.map(name).join(' and ')}</b> — that part was left as it is, and changes to it are not being saved. Publish the latest Firestore rules.</div>`;
 }
 Store.on('refused', drawRefused);

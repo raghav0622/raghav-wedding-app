@@ -72,9 +72,9 @@ const ph=[...document.querySelectorAll('.bgphoto')],fr=[...document.querySelecto
 const showP=on=>{ph[k].classList.toggle('on',on);fr[k]?.classList.toggle('on',on)};
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{showP(false);k=(k+1)%ph.length;showP(true)},6000);
 
-const target=new Date('2026-12-12T00:00:00+05:30');
-function tick(){const s=Math.max(0,(target-new Date())/1000);
- if(!s){$('#count').innerHTML='<div class="col-12"><div class="stat"><b>Today!</b><span>Shubh vivah</span></div></div>';return}
+const target=new Date('2026-12-12T00:00:00+05:30'), weddingEnd=new Date('2026-12-13T00:00:00+05:30');
+function tick(){const now=new Date(), s=(target-now)/1000;
+ if(s<=0){$('#count').innerHTML=now<weddingEnd?'<div class="col-12"><div class="stat"><b>Today!</b><span>Shubh vivah</span></div></div>':'<div class="col-12"><div class="stat"><b>Married</b><span>9 – 12 December 2026</span></div></div>';return}
  const v=[Math.floor(s/86400),Math.floor(s%86400/3600),Math.floor(s%3600/60),Math.floor(s%60)];
  const el=$('#count'),bs=el.querySelectorAll('.stat b');
  if(bs.length!==4)stats(el,[[v[0],'days to go'],[v[1],'hours'],[v[2],'minutes'],[v[3],'seconds']]);

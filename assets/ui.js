@@ -170,7 +170,14 @@ export function getSide() {
   return v === 'all' && !allowAll ? '' : v;   // guests must pick groom or bride
 }
 export function setSide(v) {
-  try { localStorage.setItem(SIDE_KEY, v); } catch (e) {}
+  try {
+    if (v === 'groom' || v === 'bride') localStorage.setItem('mr-dataside', v);
+    else if (v === 'all') {
+      const cur = localStorage.getItem(SIDE_KEY);
+      if (cur === 'groom' || cur === 'bride') localStorage.setItem('mr-dataside', cur);
+    }
+    localStorage.setItem(SIDE_KEY, v);
+  } catch (e) {}
   document.cookie = `${SIDE_KEY}=${v};path=/;max-age=${60 * 60 * 24 * 400};SameSite=Lax`;
   window.dispatchEvent(new CustomEvent('sidechange', { detail: v }));
 }

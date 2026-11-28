@@ -12,7 +12,10 @@ service cloud.firestore {
         'iamraghavgoyal@gmail.com': 'super',
         'cgoyal200@gmail.com': 'groom',
         'nandinigoyal000@gmail.com': 'groom',
-        'mehakmitruka@gmail.com': 'bride'
+        'mehakmitruka@gmail.com': 'bride',
+        'nanumitruka@gmail.com': 'bride',
+        'vipultorm@gmail.com': 'bride',
+        'sandeepmitruka6@gmail.com': 'bride'
       };
       let cfg = /databases/$(database)/documents/config/admins;
       let me = request.auth == null ? '' : request.auth.token.email.lower();
@@ -47,9 +50,10 @@ service cloud.firestore {
     // activity log: admins add entries, only the super admin reads them; nobody edits
     match /{col}/{id} {
       allow read, delete: if col in ['log', 'log_g', 'log_b'] && isSuper();
-      allow create: if col in ['log', 'log_g', 'log_b'] && isAdmin()
+      allow create: if isAdmin()
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.text is string && request.resource.data.text.size() <= 600;
+        && request.resource.data.text is string && request.resource.data.text.size() <= 600
+        && (col == 'log' || (col == 'log_g' && (isSuper() || role() == 'groom')) || (col == 'log_b' && (isSuper() || role() == 'bride')));
     }
 
     // messages: everyone reads; admins post / pin / delete for 'both' or their own side

@@ -32,15 +32,15 @@ export const DATA_SECTIONS = BASE;
 // Everyone else - signed in or not - can only view the public parts.
 // OWNERS are permanent admins (also hard-coded in firestore.rules).
 // More admins are added from the Admins page and stored in Firestore at config/admins.
-export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com', 'mehakmitruka@gmail.com'];
+export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com', 'mehakmitruka@gmail.com', 'nanumitruka@gmail.com', 'vipultorm@gmail.com', 'sandeepmitruka6@gmail.com'];
 // Which side each admin plans for. The super admin can switch between sides; bride-side admins
 // see bride's-side functions; every other admin (incl. ones added later) is groom's side.
 export const SUPER_ADMIN = 'iamraghavgoyal@gmail.com';
-export const BRIDE_ADMINS = ['mehakmitruka@gmail.com'];
+export const BRIDE_ADMINS = ['mehakmitruka@gmail.com', 'nanumitruka@gmail.com', 'vipultorm@gmail.com', 'sandeepmitruka6@gmail.com'];
 // Admin roles live in the app, not only in the database rules: permanent owners here, plus admins added on the
 // Admins page (config/admins → roles: { email: 'groom' | 'bride' }). The app checks these itself and remembers them
 // on the phone; the database rules check the same list so nobody can get around the app.
-export const OWNER_ROLES = { 'cgoyal200@gmail.com': 'groom', 'nandinigoyal000@gmail.com': 'groom', 'iamraghavgoyal@gmail.com': 'super', 'mehakmitruka@gmail.com': 'bride' };
+export const OWNER_ROLES = { 'cgoyal200@gmail.com': 'groom', 'nandinigoyal000@gmail.com': 'groom', 'iamraghavgoyal@gmail.com': 'super', 'mehakmitruka@gmail.com': 'bride', 'nanumitruka@gmail.com': 'bride', 'vipultorm@gmail.com': 'bride', 'sandeepmitruka6@gmail.com': 'bride' };
 let extraRoles = {};        // filled from config/admins (and the phone's saved copy)
 export const roleOf = email => { email = (email || '').toLowerCase(); return OWNER_ROLES[email] || extraRoles[email] || ''; };
 // '' = super admin (both sides); otherwise 'groom' / 'bride'
@@ -69,20 +69,44 @@ const fresh = s => (DEFAULTS[s] || (() => ({})))();
 const LISTKEY = { rooms: 'rooms', rooms_b: 'rooms', schedule: 'events', schedule_g: 'events', schedule_b: 'events', checklists: 'lists', checklists_b: 'lists' };
 const listOf = (s, d) => isPriv(s) ? d : (d || {})[LISTKEY[s] || 'items'];
 const idsOf = (s, d) => { const l = listOf(s, d); return !l ? [] : Array.isArray(l) ? l.map(x => x && x.id).filter(Boolean) : Object.keys(l); };
-function merge(s, remote, local, deleted) {
+function merge(s, remote, local, deleted, baseIds) {
   const del = new Set(deleted || []);
-  if (isPriv(s)) { const out = { ...(remote || {}), ...(local || {}) }; del.forEach(k => delete out[k]); return out; }
+  if (isPriv(s)) {
+    const base = Array.isArray(baseIds) ? new Set(baseIds) : null;
+    const out = { ...(remote || {}) };
+    for (const [k, v] of Object.entries(local || {})) {
+      if (del.has(k)) continue;
+      if (!base || out[k] !== undefined || !base.has(k)) out[k] = v;   // no base: union; with base: drop keys the server removed
+    }
+    del.forEach(k => delete out[k]);
+    return out;
+  }
   const k = LISTKEY[s] || 'items';
   const out = { ...(remote || {}), ...(local || {}) };            // other fields: local wins
   for (const [f, v] of Object.entries(remote || {})) if (f !== k && v && typeof v === 'object' && !Array.isArray(v) && local && local[f] && typeof local[f] === 'object') out[f] = { ...v, ...local[f] };
   const R = (remote || {})[k], L = (local || {})[k];
   if (Array.isArray(R) || Array.isArray(L)) {
-    const lmap = new Map((L || []).map(x => [x.id, x]));
-    const res = (L || []).filter(x => !del.has(x.id));
-    (R || []).forEach(x => { if (!lmap.has(x.id) && !del.has(x.id)) res.push(x); });
+    const base = Array.isArray(baseIds) ? new Set(baseIds) : null;
+    const lmap = new Map((L || []).filter(x => x && x.id).map(x => [x.id, x]));
+    let res;
+    if (!base) {
+      res = (L || []).filter(x => x && !del.has(x.id));
+      (R || []).forEach(x => { if (x && !lmap.has(x.id) && !del.has(x.id)) res.push(x); });
+    } else {
+      res = (R || []).filter(x => x && !del.has(x.id)).map(x => lmap.get(x.id) || x);
+      (L || []).forEach(x => { if (x && x.id && !del.has(x.id) && !base.has(x.id) && !res.some(y => y.id === x.id)) res.push(x); });
+    }
     out[k] = res;
   } else {
-    const o = { ...(R || {}), ...(L || {}) }; del.forEach(id => delete o[id]); out[k] = o;
+    const base = Array.isArray(baseIds) ? new Set(baseIds) : null;
+    const o = {};
+    if (!base) Object.assign(o, R || {}, L || {});
+    else {
+      Object.assign(o, R || {});
+      for (const id of Object.keys(L || {})) if (!del.has(id) && (o[id] !== undefined || !base.has(id))) o[id] = L[id];
+    }
+    del.forEach(id => delete o[id]);
+    out[k] = o;
   }
   return out;
 }
@@ -93,6 +117,19 @@ const emit = (ev, d) => (listeners[ev] || []).forEach(f => f(d));
 function readCache() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
 function writeCache() { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) {} }
 let refused = new Set();   // programme parts the database refused (rules not up to date)
+let confirmed = new Set();   // sections whose first snapshot has arrived (so a rev-0 save cannot overwrite the server copy)
+function denySection(s) {
+  console.warn('[planner] no access to', s);
+  const e = entry(s);
+  e.dirty = false; e.deleted = [];   // keep the phone's copy — never replace it with an empty document and write that back
+  refused.add(s);
+  writeCache();
+  emit('refused', s); emit('change');
+}
+function shouldHold(s) {
+  const e = cache[s];
+  return Store.mode === 'cloud' && !!e?.dirty && !refused.has(s) && !confirmed.has(s) && !(e.rev > 0);
+}
 let cache = readCache();
 // admin roles saved on this phone, so the app knows who is who straight away (before the database answers)
 function setRoles(r) { extraRoles = { ...(r || {}) }; cache._roles = extraRoles; }
@@ -127,6 +164,7 @@ let state = 'idle';        // idle | saving | saved | error
 let lastError = '';
 
 function noteDeleted(s, e, next) {
+  if (!e.baseIds) e.baseIds = idsOf(s, e.data);   // ids at the last clean save, so a merge can tell a remote delete from a local add
   const now = new Set(idsOf(s, next));
   const gone = idsOf(s, e.data).filter(id => !now.has(id));
   if (gone.length) e.deleted = [...new Set([...(e.deleted || []), ...gone])].filter(id => !now.has(id));
@@ -152,22 +190,31 @@ export const Store = {
   dataSide() {
     const u = this.user(); if (!u) return 'groom';
     const fixed = adminSide(u.email); if (fixed) return fixed;
-    try { return localStorage.getItem('mr-dataside') === 'bride' ? 'bride' : 'groom'; } catch (e) { return 'groom'; }
+    try {
+      // Super admin: rooms, checklists and contacts follow the function side when that is one side.
+      const view = localStorage.getItem('mr-side');
+      if (view === 'bride' || view === 'groom') return view;
+      return localStorage.getItem('mr-dataside') === 'bride' ? 'bride' : 'groom';
+    } catch (e) { return 'groom'; }
   },
   setDataSide(v) { try { localStorage.setItem('mr-dataside', v); } catch (e) {} emit('dataside', v); emit('change'); },
   sec(s) { return SIDED.includes(s) && this.dataSide() === 'bride' ? s + '_b' : s; },
   get(s, raw) {
     if (!raw) s = this.sec(s);
+    if (!this.canRead(s)) return fresh(s);   // never hand back the other side's phone copy
     const d = structuredClone(entry(s).data);
     if (s === 'schedule') {                        // add the side programmes this person may see
       d.events ||= [];
-      for (const ps of SCHED_PUB.slice(1)) if (this.canRead(ps)) for (const ev of (entry(ps).data || {}).events || []) if (!d.events.some(e => e.id === ev.id)) d.events.push(structuredClone(ev));
+      for (const ps of SCHED_PUB.slice(1)) if (this.canRead(ps)) for (const ev of (entry(ps).data || {}).events || []) {
+        const copy = structuredClone(ev), i = d.events.findIndex(e => e.id === copy.id);
+        if (i >= 0) d.events[i] = copy; else d.events.push(copy);   // the side document wins when the same function was also left in the joint one
+      }
     }
     if (s === 'schedule' && this.canEdit()) {     // admins: add private fields + family-only functions they may see
       for (const ps of SCHED_P) {
         if (!this.canRead(ps)) continue;
         for (const [k, x] of Object.entries(entry(ps).data || {})) {
-          if (x && x._fam) { if (!d.events.some(e => e.id === k)) { const ev = structuredClone(x); delete ev._fam; d.events.push({ ...ev, id: k }); } }
+          if (x && x._fam) { const ev = structuredClone(x); delete ev._fam; const row = { ...ev, id: k }, i = d.events.findIndex(e => e.id === k); if (i >= 0) d.events[i] = row; else d.events.push(row); }
           else { const ev = d.events.find(e => e.id === k); if (ev) Object.assign(ev, structuredClone(x)); }
         }
       }
@@ -197,7 +244,7 @@ export const Store = {
   _schedPubDoc(e) { const t = e.side === 'groom' ? 'schedule_g' : e.side === 'bride' ? 'schedule_b' : 'schedule'; return this.canRead(t) ? t : 'schedule'; },
   _schedDoc(e) {
     const ps = e.side === 'groom' ? 'schedule__pg' : e.side === 'bride' ? 'schedule__pb' : 'schedule__p';
-    return this.canRead(ps) ? ps : 'schedule__p';
+    return this.canRead(ps) && !refused.has(ps) ? ps : null;
   },
   // once everything has loaded for an admin: move any private fields still sitting in a public
   // document (saved before they became private) into the admin-only "__p" document
@@ -205,7 +252,7 @@ export const Store = {
     if (!this.canEdit() || this.mode !== 'cloud') return;
     for (const s of Object.keys(PRIVATE)) if (this.hasPrivate(s, entry(s).data)) this.set(s, this.get(s, true), { silent: true, raw: true });
     // super admin: one side's function details still sitting in the joint document → move them to that side's document
-    if (this.canRead('schedule__pg') && this.canRead('schedule__pb')) {
+    if (this.canRead('schedule__pg') && this.canRead('schedule__pb') && !['schedule_g', 'schedule_b', 'schedule__pg', 'schedule__pb'].some(p => refused.has(p))) {
       const ev = entry('schedule').data.events || [], jp = entry('schedule__p').data || {};
       if (Object.keys(jp).some(k => { const e = ev.find(x => x.id === k) || jp[k]; return e && (e.side === 'groom' || e.side === 'bride'); }))
         this.set('schedule', this.get('schedule', true), { silent: true, raw: true });
@@ -226,23 +273,51 @@ export const Store = {
   set(s, data, opts = {}) {
     if (!this.canEdit()) return;
     if (!opts.raw) s = this.sec(s);
-    if (!this.canRead(s)) return;
+    if (!this.canRead(s) || refused.has(s)) return;
     const before = opts.silent ? null : this.get(s, true);   // for the activity log
     const full = data;
     if (s === 'schedule') {                        // split: public part / private parts by side
       const pub = structuredClone(data), parts = Object.fromEntries(SCHED_P.map(p => [p, {}]));
-      pub.events = (pub.events || []).filter(e => {
-        const doc = parts[this._schedDoc(e)];
-        if (e.private) { const x = { ...e, _fam: 1 }; delete x.id; doc[e.id] = x; return false; }   // family-only: whole function is private
-        const x = {}; PRIVATE.schedule.forEach(f => { if (Array.isArray(e[f]) ? e[f].length : e[f]) x[f] = e[f]; delete e[f]; });
-        if (Object.keys(x).length) doc[e.id] = x;
-        return true;
-      });
-      for (const p of SCHED_P) if (this.canRead(p)) { const pe = entry(p); noteDeleted(p, pe, parts[p]); pe.data = parts[p]; pe.dirty = true; }
-      // public part by side; a side document this person can't reach keeps its functions in the joint one until the super admin moves them
       const pubs = { schedule_g: { events: [] }, schedule_b: { events: [] } }, joint = [];
-      for (const e of pub.events) { const t = e.side === 'groom' ? 'schedule_g' : e.side === 'bride' ? 'schedule_b' : ''; (t && this.canRead(t) ? pubs[t].events : joint).push(e); }
-      for (const p of ['schedule_g', 'schedule_b']) if (this.canRead(p)) { const pe = entry(p); noteDeleted(p, pe, pubs[p]); pe.data = pubs[p]; pe.dirty = true; }
+      const writable = t => this.canRead(t) && !refused.has(t);
+      const own = adminSide(this.user()?.email) === 'bride' ? 'schedule_b' : 'schedule_g';
+      const ownSide = own === 'schedule_b' ? 'bride' : 'groom';
+      const jointIds = new Set((entry('schedule').data.events || []).map(x => x.id));
+      const ownIds = new Set((entry(own).data.events || []).map(x => x.id));
+      let dropped = 0;
+      for (const original of pub.events || []) {
+        let e = original;
+        let dest = e.side === 'groom' ? 'schedule_g' : e.side === 'bride' ? 'schedule_b' : 'schedule';
+        if (!writable(dest)) {
+          // never file the other side's function into the joint programme (that document is readable by everyone)
+          if (ownIds.has(e.id) && dest === own) continue;                         // this side's copy is refused: leave it
+          if (jointIds.has(e.id)) dest = 'schedule';                              // already joint from before the split: don't delete the only copy
+          else if (ownIds.has(e.id) && writable(own)) { dest = own; e = { ...e, side: ownSide }; }   // side change the account cannot store
+          else { dropped++; continue; }
+        }
+        const privName = dest === 'schedule_g' ? 'schedule__pg' : dest === 'schedule_b' ? 'schedule__pb' : 'schedule__p';
+        const canPriv = writable(privName);
+        if (e.private) {
+          if (!canPriv) { dropped++; continue; }
+          const x = { ...e, _fam: 1 }; delete x.id; parts[privName][e.id] = x;    // family-only: whole function is private
+          continue;
+        }
+        if (canPriv) {
+          const x = {}; PRIVATE.schedule.forEach(f => { if (Array.isArray(e[f]) ? e[f].length : e[f]) x[f] = e[f]; delete e[f]; });
+          if (Object.keys(x).length) parts[privName][e.id] = x;
+        } else PRIVATE.schedule.forEach(f => delete e[f]);
+        (dest === 'schedule' ? joint : pubs[dest].events).push(e);
+      }
+      const put = (p, next) => {
+        if (!writable(p)) return;
+        const pe = entry(p);
+        const canon = d => (p === 'schedule_g' || p === 'schedule_b') ? { events: (d && d.events) || [] } : (d || {});
+        if (JSON.stringify(canon(pe.data)) === JSON.stringify(canon(next)) && !(pe.deleted || []).length) return;
+        noteDeleted(p, pe, next); pe.data = next; pe.dirty = true;
+      };
+      for (const p of SCHED_P) put(p, parts[p]);
+      put('schedule_g', pubs.schedule_g); put('schedule_b', pubs.schedule_b);
+      if (dropped) emit('notice', "A function for the other side was not saved.");
       pub.events = joint;
       data = pub;
     } else if (PRIVATE[s]) {                       // split private fields out
@@ -251,15 +326,16 @@ export const Store = {
         const x = {}; PRIVATE[s].forEach(f => { if (Array.isArray(r[f]) ? r[f].length : r[f]) x[f] = r[f]; delete r[f]; });
         if (Object.keys(x).length) priv[k] = x;
       }
-      const pe = entry(s + '__p'); noteDeleted(s + '__p', pe, priv); pe.data = priv; pe.dirty = true;
+      if (this.canRead(s + '__p') && !refused.has(s + '__p')) { const pe = entry(s + '__p'); noteDeleted(s + '__p', pe, priv); pe.data = priv; pe.dirty = true; }
       data = pub;
     }
     const e = entry(s); noteDeleted(s, e, data); e.data = data; e.dirty = true; writeCache();
     if (before && s === 'schedule') {           // log each side's functions where only that side can read it
+      const saved = this.get(s, true);         // what was actually stored (a function for the other side may have been left out)
       const grp = e => e.side === 'groom' ? 'groom' : e.side === 'bride' ? 'bride' : 'both';
       for (const g of ['both', 'groom', 'bride']) {
         const pick = d => ({ ...d, events: (d.events || []).filter(e => grp(e) === g) });
-        this.log(s, describe('schedule', pick(before), pick(full)), g);
+        this.log(s, describe('schedule', pick(before), pick(saved)), g);
       }
     } else if (before) this.log(s, describe(s.replace(/_b$/, ''), before, full));
     if (this.canSync()) { clearTimeout(timer); setState('saving'); timer = setTimeout(() => this.flush(), SAVE_DELAY); }
@@ -349,9 +425,9 @@ export const Store = {
     for (const s of SECTIONS) {
       if (!this.canRead(s)) { cache[s] = { data: fresh(s), rev: 0, dirty: false }; continue; }   // never keep what this person may not see
       waiting.add(s);
-      unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => { this._remote(s, snap); got(s); }, err => {
+      unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => { confirmed.add(s); this._remote(s, snap); got(s); }, err => {
         // refused by the rules (e.g. rules not published yet): show nothing for this part, keep everything else working
-        if (err && err.code === 'permission-denied') { console.warn('[planner] no access to', s); cache[s] = { data: fresh(s), rev: 0, dirty: false }; writeCache(); if (s === 'schedule_g' || s === 'schedule_b') { refused.add(s); emit('refused', s); } emit('change'); }
+        if (err && err.code === 'permission-denied') denySection(s);
         else fail(err);
         got(s);
       }));
@@ -393,7 +469,7 @@ export const Store = {
       if (r < e.rev) return;                                           // stale
     }
     if (e.dirty) {          // keep our unsent changes on top of the newer saved version, then save again
-      cache[s] = { data: merge(s, d.data, e.data, e.deleted), rev: r, dirty: true, deleted: e.deleted, updatedAt: d.updatedAt, updatedBy: d.updatedBy };
+      cache[s] = { data: merge(s, d.data, e.data, e.deleted, e.baseIds), rev: r, dirty: true, deleted: e.deleted, baseIds: e.baseIds, updatedAt: d.updatedAt, updatedBy: d.updatedBy };
       writeCache(); emit('change'); emit('status');
       if (this.canSync() && this.canEdit()) { clearTimeout(timer); timer = setTimeout(() => this.flush(), SAVE_DELAY); }
       return;
@@ -411,7 +487,9 @@ export const Store = {
     const { fs, db } = fb;
     try {
       for (const s of SECTIONS) {
-       if (!this.canRead(s)) { if (cache[s]) cache[s].dirty = false; continue; }   // never write what this person may not see
+       try {
+       if (!this.canRead(s) || refused.has(s)) { if (cache[s]) cache[s].dirty = false; continue; }   // never write what this person may not see, or what the database refused
+       if (shouldHold(s)) continue;   // rev 0 and not yet loaded: wait for the snapshot so we merge instead of writing a blank document
        for (let attempt = 0; attempt < 3; attempt++) {
         const e = cache[s]; if (!e?.dirty) break;
         const ref = fs.doc(db, 'planner', s);
@@ -432,13 +510,17 @@ export const Store = {
         const live = cache[s];   // a listener may have replaced the entry meanwhile
         if (ok) {
           live.rev = Math.max(live.rev || 0, next); live.updatedAt = new Date().toISOString(); live.updatedBy = this.who();
-          if (live.data === sent) { live.dirty = false; live.deleted = []; }
+          if (live.data === sent) { live.dirty = false; live.deleted = []; live.baseIds = null; }
           break;
         }
         // someone saved in between: merge our changes onto theirs and try again
         const snap = await fs.getDoc(ref);
-        if (snap.exists()) { const d = snap.data(); cache[s] = { ...live, data: merge(s, d.data, live.data, live.deleted), rev: d.rev || 0, dirty: true }; emit('change'); }
+        if (snap.exists()) { const d = snap.data(); cache[s] = { ...live, data: merge(s, d.data, live.data, live.deleted, live.baseIds), rev: d.rev || 0, dirty: true, deleted: live.deleted, baseIds: live.baseIds }; emit('change'); }
         else { live.rev = 0; }
+       }
+       } catch (err) {
+        if (err && (err.code === 'permission-denied' || /permission/i.test(String(err.message || '')))) { denySection(s); continue; }
+        throw err;
        }
       }
       writeCache();
@@ -518,10 +600,25 @@ export const Store = {
   },
 
   // ---- message board ----
-  messages() { return (cache._messages || []).slice(); },
+  // side admins only receive 'both' and their own side. Guests still get every message here;
+  // the pages hide the other side. The super admin receives both.
+  messages() {
+    const all = (cache._messages || []).slice();
+    if (!this.canEdit() || this.isSuper() || this.mode === 'local') return all;
+    const own = adminSide(this.user()?.email);
+    if (!own) return all;
+    return all.filter(m => { const s = m.side || 'both'; return s === 'both' || s === own; });
+  },
+  _canPostSide(side) {
+    side = side || 'both';
+    if (side === 'both' || this.mode === 'local' || this.isSuper()) return true;
+    const own = adminSide(this.user()?.email);
+    return !own || own === side;
+  },
   // side: 'both' (everyone), 'groom' or 'bride' (shown to that side only)
   async post(text, side = 'both') {
     if (!this.canEdit()) throw new Error('View only');
+    if (!this._canPostSide(side)) throw new Error('You can only post for your own side');
     if (this.mode !== 'local') { await authReady; if (!this.canEdit()) throw new Error('View only'); }
     const m = { text, side, by: this.who(), uid: user?.uid || 'local', at: new Date().toISOString() };
     this.log('messages', [`posted a message: “${text.length > 80 ? text.slice(0, 80) + '…' : text}”`], side);
@@ -529,6 +626,8 @@ export const Store = {
     m.id = id(); cache._messages = [m, ...(cache._messages || [])]; writeCache(); emit('change');
   },
   async pinMessage(mid, pinned) {
+    const cur = (cache._messages || []).find(x => x.id === mid);
+    if (cur && !this._canPostSide(cur.side)) return;
     if (this.mode !== 'local') await authReady;
     if (!this.canEdit()) return;
     { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`${pinned ? 'pinned' : 'unpinned'} the message “${String(m?.text || '').slice(0, 60)}”`], m?.side); }
@@ -536,6 +635,8 @@ export const Store = {
     const m = (cache._messages || []).find(x => x.id === mid); if (m) m.pinned = !!pinned; writeCache(); emit('change');
   },
   async removeMessage(mid) {
+    const cur = (cache._messages || []).find(x => x.id === mid);
+    if (cur && !this._canPostSide(cur.side)) return;
     if (this.mode !== 'local') await authReady;
     if (!this.canEdit()) return;
     { const m = (cache._messages || []).find(x => x.id === mid); this.log('messages', [`deleted the message “${String(m?.text || '').slice(0, 60)}”`], m?.side); }
@@ -544,9 +645,40 @@ export const Store = {
   },
   mine(m) { return m.uid === (this.user()?.uid || 'local'); },
   email() { return (this.user()?.email || '').toLowerCase(); },
+  // Backup of what this person may see. scope says whether the file has one side or both,
+  // so restoring it later does not wipe the side that was never in the file.
+  backup() {
+    const own = adminSide(this.user()?.email);
+    const d = { exportedAt: new Date().toISOString(), by: this.email(), scope: this.isSuper() ? 'both' : (own || 'groom') };
+    for (const s of DATA_SECTIONS) if (this.canRead(s)) d[s] = this.get(s, true);
+    d.messages = this.messages();
+    return d;
+  },
+  normalizeBackup(d) {
+    d = d || {};
+    const role = roleOf(d.by);
+    const scope = d.scope === 'bride' || d.scope === 'groom' || d.scope === 'both' ? d.scope : role === 'bride' || role === 'groom' ? role : 'both';
+    const out = {};
+    const groomSec = s => s === 'rooms' || s === 'checklists' || s === 'contacts';
+    const brideSec = s => s === 'rooms_b' || s === 'checklists_b' || s === 'contacts_b';
+    for (const s of DATA_SECTIONS) {
+      if (!d[s] || !this.canRead(s)) continue;
+      if (scope === 'groom' && brideSec(s)) continue;
+      if (scope === 'bride' && groomSec(s)) continue;
+      out[s] = d[s];
+    }
+    if (out.schedule && scope !== 'both' && this.canRead('schedule_g') && this.canRead('schedule_b')) {
+      const other = scope === 'bride' ? 'groom' : 'bride';
+      const events = (out.schedule.events || []).filter(e => e.side !== other);
+      const ids = new Set(events.map(e => e.id));
+      for (const e of this.get('schedule').events || []) if (e.side === other && !ids.has(e.id)) events.push(structuredClone(e));
+      out.schedule = { ...out.schedule, events };
+    }
+    return out;
+  },
 };
 
 // try to save before the page goes away (no "Leave site?" popup)
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && Store.pending()) Store.flush(); });
 addEventListener('pagehide', () => { if (Store.pending()) Store.flush(); });
-export const __test = { merge, noteDeleted };
+export const __test = { merge, noteDeleted, denySection };

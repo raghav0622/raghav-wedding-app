@@ -95,7 +95,7 @@
 <script type="module">
 import { Store } from '/assets/store.js';
 import { undoMark } from '/assets/shell.js';
-import { $, esc, seg, chips, modal, today, dd, t12, locInput, locBtn, timeSelect, dLong, SIDES, sideOk, sideBadge, getSide } from '/assets/ui.js';
+import { $, esc, seg, chips, modal, today, dd, t12, locInput, locBtn, timeSelect, dLong, sideOk, sideBadge, getSide } from '/assets/ui.js';
 const STATUS=[['planned','Planned'],['done','Done'],['postponed','Postponed'],['cancelled','Cancelled']];
 let S=Store.get('schedule'), F='all', cur=null;const more=new Set();
 const dlg=modal($('#ov'));
@@ -153,7 +153,10 @@ function open(id){if(!Store.canEdit())return;cur=id;const e=(S.events||[]).find(
  $('#dt').textContent=id?'Edit event':'New event';
  $('#eTitle').value=e.title||'';$('#eDate').value=e.date||'';timeSelect($('#eTime'),e.time||'');timeSelect($('#eEnd'),e.end||'');LOC.set(e.loc||'');$('#eDress').value=e.dress||'';
  $('#eVenue').value=e.venue||'';$('#eDuties').value=dutiesText(e.duties);$('#eNotes').value=e.notes||'';$('#ePriv').checked=!!e.private;
- seg($('#eStatus'),STATUS,e.status||'planned');seg($('#eSide'),SIDES,e.side||'both');
+ const curSide=e.side||'both',sides=[['both','Both sides']];
+ if(Store.canRead('schedule_g')||curSide==='groom')sides.push(['groom',"Groom's side"]);
+ if(Store.canRead('schedule_b')||curSide==='bride')sides.push(['bride',"Bride's side"]);
+ seg($('#eStatus'),STATUS,e.status||'planned');seg($('#eSide'),sides,curSide);
  NEK=structuredClone(e.nek||[]);drawNek();$('#rel').innerHTML=REL.map(r=>`<option value="${r}">`).join('');
  $('#nekSug').innerHTML=SUG.map(([i,w])=>`<button class="chip" type="button" data-sug="${esc(i)}|${esc(w)}" style="min-height:32px;font-size:13px">+ ${esc(i)} · ${esc(w)}</button>`).join('');$('#del').style.visibility=id?'visible':'hidden';dlg.open()}
 const commit=()=>{Store.set('schedule',S);render()};
