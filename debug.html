@@ -65,6 +65,19 @@ async function run(){
  try{const s=await timeout(fs.getDocFromServer(fs.doc(db,'config','admins')),15000,'read');r3.ok(s.exists()?'extra admins: '+JSON.stringify(s.data().emails):'no extra admins doc yet (fine)')}
  catch(e){r3.bad(errText(e)+hint(e))}
  // ---- privacy check: try to read every document; each side must see only its own ----
+ // ---- what a guest (not signed in) can read, asked without any sign-in ----
+ const rg=row('Guest view (not signed in)');
+ {
+  const base=`https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/`,key=`?key=${firebaseConfig.apiKey}`;
+  const want={'planner/schedule':true,'planner/schedule_g':true,'planner/schedule_b':true,'planner/schedule__p':false,'planner/schedule__pg':false,'planner/schedule__pb':false,'planner/rooms':false,'planner/rooms_b':false,'planner/contacts':false,'planner/contacts_b':false,'config/admins':false};
+  const NM={'planner/schedule':'Programme: joint','planner/schedule_g':"Programme: groom's side",'planner/schedule_b':"Programme: bride's side",'planner/schedule__p':'Function details (joint)','planner/schedule__pg':"Function details (groom)",'planner/schedule__pb':"Function details (bride)",'planner/rooms':'Groom rooms','planner/rooms_b':"Bride's rooms",'planner/contacts':'Groom contacts','planner/contacts_b':"Bride's contacts",'config/admins':'Admins list'};
+  const lines=[];let bad=0;
+  for(const [p,ok] of Object.entries(want)){
+   let got;try{const r=await timeout(fetch(base+p+key),15000,'read');got=r.status!==403}catch(e){lines.push(`?  ${NM[p]}: ${errText(e)}`);continue}
+   const fine=got===ok;if(!fine)bad++;lines.push(`${fine?'✓':'✗'} ${NM[p]}: ${got?'can see':'blocked'}${fine?'':' — SHOULD BE '+(ok?'visible':'blocked')}`);
+  }
+  (bad?rg.bad:rg.ok)(lines.join('\n')+(bad?'\n→ Publish the latest firestore.rules in the Firebase console.':''));
+ }
  const r4=row('Privacy check (live rules)');
  {
   const side=adminSide(u.email);   // '' = super admin

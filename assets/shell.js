@@ -511,3 +511,13 @@ function authFail(e, out) {
   notice(t, { label: 'Try again', run: () => $('#auth').click() }, 9000);
 }
 Store.on('authError', e => authFail(e, false));
+
+// ---------- if the database refuses part of the programme, say so (instead of functions silently missing) ----------
+function drawRefused() {
+  const parts = Store.refusedParts(); let el = document.getElementById('refusedBar');
+  if (!parts.length) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'refusedBar'; el.className = 'refused-bar'; el.setAttribute('role', 'status'); document.querySelector('main')?.before(el); }
+  const which = parts.map(p => p === 'schedule_g' ? "groom's side" : "bride's side").join(' and ');
+  el.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i><div><b>Some functions couldn't load</b> — the ${which} programme was refused by the database. Admins: publish the latest Firestore rules.</div>`;
+}
+Store.on('refused', drawRefused);

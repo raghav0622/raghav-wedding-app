@@ -92,6 +92,7 @@ const emit = (ev, d) => (listeners[ev] || []).forEach(f => f(d));
 
 function readCache() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
 function writeCache() { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) {} }
+let refused = new Set();   // programme parts the database refused (rules not up to date)
 let cache = readCache();
 // admin roles saved on this phone, so the app knows who is who straight away (before the database answers)
 function setRoles(r) { extraRoles = { ...(r || {}) }; cache._roles = extraRoles; }
@@ -271,6 +272,7 @@ export const Store = {
   pending() { return SECTIONS.some(s => cache[s]?.dirty); },
   user() { return user || (this.mode !== 'offline' && provisional) || null; },
   // true when this phone already has data to show (no need for a full loading screen)
+  refusedParts() { return [...refused]; },
   warm() { return SECTIONS.some(s => (cache[s]?.rev || 0) > 0) || (cache._messages || []).length > 0; },
   ready() { return ready; },
   loaded() { return loaded || this.mode === 'local' || this.mode === 'offline'; },
@@ -349,7 +351,7 @@ export const Store = {
       waiting.add(s);
       unsub.push(fs.onSnapshot(fs.doc(db, 'planner', s), snap => { this._remote(s, snap); got(s); }, err => {
         // refused by the rules (e.g. rules not published yet): show nothing for this part, keep everything else working
-        if (err && err.code === 'permission-denied') { console.warn('[planner] no access to', s); cache[s] = { data: fresh(s), rev: 0, dirty: false }; writeCache(); emit('change'); }
+        if (err && err.code === 'permission-denied') { console.warn('[planner] no access to', s); cache[s] = { data: fresh(s), rev: 0, dirty: false }; writeCache(); if (s === 'schedule_g' || s === 'schedule_b') { refused.add(s); emit('refused', s); } emit('change'); }
         else fail(err);
         got(s);
       }));
