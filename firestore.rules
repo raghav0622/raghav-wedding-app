@@ -15,7 +15,8 @@ service cloud.firestore {
         'mehakmitruka@gmail.com': 'bride',
         'nanumitruka@gmail.com': 'bride',
         'vipultorm@gmail.com': 'bride',
-        'sandeepmitruka6@gmail.com': 'bride'
+        'sandeepmitruka6@gmail.com': 'bride',
+        'vaibhavmitruka8654@gmail.com': 'bride'
       };
       let cfg = /databases/$(database)/documents/config/admins;
       let me = request.auth == null ? '' : request.auth.token.email.lower();

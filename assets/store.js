@@ -32,15 +32,15 @@ export const DATA_SECTIONS = BASE;
 // Everyone else - signed in or not - can only view the public parts.
 // OWNERS are permanent admins (also hard-coded in firestore.rules).
 // More admins are added from the Admins page and stored in Firestore at config/admins.
-export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com', 'mehakmitruka@gmail.com', 'nanumitruka@gmail.com', 'vipultorm@gmail.com', 'sandeepmitruka6@gmail.com'];
+export const OWNERS = ['cgoyal200@gmail.com', 'nandinigoyal000@gmail.com', 'iamraghavgoyal@gmail.com', 'mehakmitruka@gmail.com', 'nanumitruka@gmail.com', 'vipultorm@gmail.com', 'sandeepmitruka6@gmail.com', 'vaibhavmitruka8654@gmail.com'];
 // Which side each admin plans for. The super admin can switch between sides; bride-side admins
 // see bride's-side functions; every other admin (incl. ones added later) is groom's side.
 export const SUPER_ADMIN = 'iamraghavgoyal@gmail.com';
-export const BRIDE_ADMINS = ['mehakmitruka@gmail.com', 'nanumitruka@gmail.com', 'vipultorm@gmail.com', 'sandeepmitruka6@gmail.com'];
+export const BRIDE_ADMINS = ['mehakmitruka@gmail.com', 'nanumitruka@gmail.com', 'vipultorm@gmail.com', 'sandeepmitruka6@gmail.com', 'vaibhavmitruka8654@gmail.com'];
 // Admin roles live in the app, not only in the database rules: permanent owners here, plus admins added on the
 // Admins page (config/admins → roles: { email: 'groom' | 'bride' }). The app checks these itself and remembers them
 // on the phone; the database rules check the same list so nobody can get around the app.
-export const OWNER_ROLES = { 'cgoyal200@gmail.com': 'groom', 'nandinigoyal000@gmail.com': 'groom', 'iamraghavgoyal@gmail.com': 'super', 'mehakmitruka@gmail.com': 'bride', 'nanumitruka@gmail.com': 'bride', 'vipultorm@gmail.com': 'bride', 'sandeepmitruka6@gmail.com': 'bride' };
+export const OWNER_ROLES = { 'cgoyal200@gmail.com': 'groom', 'nandinigoyal000@gmail.com': 'groom', 'iamraghavgoyal@gmail.com': 'super', 'mehakmitruka@gmail.com': 'bride', 'nanumitruka@gmail.com': 'bride', 'vipultorm@gmail.com': 'bride', 'sandeepmitruka6@gmail.com': 'bride', 'vaibhavmitruka8654@gmail.com': 'bride' };
 let extraRoles = {};        // filled from config/admins (and the phone's saved copy)
 export const roleOf = email => { email = (email || '').toLowerCase(); return OWNER_ROLES[email] || extraRoles[email] || ''; };
 // '' = super admin (both sides); otherwise 'groom' / 'bride'

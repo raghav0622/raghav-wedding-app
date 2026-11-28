@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { OWNERS, OWNER_ROLES, BRIDE_ADMINS, SUPER_ADMIN, roleOf, adminSide, BRIDE_ONLY, GROOM_ONLY, Store } from '../assets/store.js';
 
-const BRIDE = ['nanumitruka@gmail.com', 'vipultorm@gmail.com', 'sandeepmitruka6@gmail.com'];
+const BRIDE = ['nanumitruka@gmail.com', 'vipultorm@gmail.com', 'sandeepmitruka6@gmail.com', 'vaibhavmitruka8654@gmail.com'];
 
 test('bride-side family accounts are permanent owners', () => {
   for (const email of BRIDE) {
