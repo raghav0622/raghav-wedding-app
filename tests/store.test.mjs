@@ -1,7 +1,8 @@
 import './env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { __test } from '../assets/store.js';
+import { firebaseConfig } from '../assets/firebase-config.js';
+import { __test, authDomainForSignIn, googleRedirectUri, wantsRedirectSignIn } from '../assets/store.js';
 
 const { merge, noteDeleted } = __test;
 
@@ -92,6 +93,23 @@ test('noteDeleted on a private map uses the object keys', () => {
   assert.deepEqual(entry.deleted, ['b']);
   const out = merge('rooms__p', { a: { notes: 'server' }, b: { notes: 'server' } }, { a: { notes: '1b' } }, entry.deleted, entry.baseIds);
   assert.deepEqual(out, { a: { notes: '1b' } });
+});
+
+test('Google sign-in uses the Firebase auth handler, not the page address', () => {
+  const domain = authDomainForSignIn(firebaseConfig);
+  assert.equal(domain, 'wedding-3dd04.firebaseapp.com');
+  assert.equal(googleRedirectUri(domain), 'https://wedding-3dd04.firebaseapp.com/__/auth/handler');
+  assert.equal(googleRedirectUri('raghav-wedding-app.vercel.app'), 'https://raghav-wedding-app.vercel.app/__/auth/handler');
+  assert.notEqual(googleRedirectUri(domain), googleRedirectUri('raghav-wedding-app.vercel.app'));
+});
+
+test('installed apps and phones use redirect sign-in', () => {
+  assert.equal(wantsRedirectSignIn({ standalone: true, ua: 'Mozilla/5.0' }), true);
+  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit' }), true);
+  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit Chrome/120.0.0.0 Mobile' }), true);
+  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit Chrome/120.0.0.0' }), true);
+  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'WhatsApp/2.24.1' }), true);
+  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit Chrome/120.0.0.0' }), false);
 });
 
 test('merge tolerates an empty remote or local list', () => {

@@ -1,6 +1,6 @@
 // Offline support: pages and app files are served from the network when online,
 // and from this cache when the signal is weak. Data itself is cached by the app.
-const CACHE = 'mr-wedding-v39';
+const CACHE = 'mr-wedding-v40';
 const SHELL = ['/', '/today', '/schedule', '/rooms', '/checklists', '/contacts', '/messages', '/print', '/admins', '/guest', '/debug',
   '/assets/app.css', '/assets/store.js', '/assets/shell.js', '/assets/ui.js', '/assets/venues.js', '/assets/audit.js', '/assets/touch.js', '/assets/firebase-config.js', '/manifest.webmanifest',
   '/img/couple-1.jpg', '/img/couple-2.jpg', '/img/couple-3.jpg'];
@@ -18,7 +18,8 @@ self.addEventListener('fetch', e => {
   const sameOrigin = url.origin === location.origin;
   const sdk = url.hostname === 'www.gstatic.com' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com' || url.hostname === 'cdn.jsdelivr.net';
   if (!sameOrigin && !sdk) return;
-  if (sameOrigin && url.pathname.startsWith('/__/')) return;   // Google sign-in pages: always straight from the network            // never touch Firestore / Google sign-in traffic
+  // Google sign-in: never cache or swallow /__/auth/handler, or the redirect back to the app.
+  if (sameOrigin && (url.pathname.startsWith('/__/') || /(?:^|[?&#])(authType|firebaseError)=/.test(url.search + url.hash))) return;
   if (sdk) {                                  // versioned files: cache first
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; })));
     return;

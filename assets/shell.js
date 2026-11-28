@@ -308,6 +308,17 @@ function showInstallCard() {
 if (installDue()) setTimeout(showInstallCard, 4000);
 $('#install').addEventListener('click', install);
 // ---------- updates: when a new version is published, everyone must refresh ----------
+function authReturnPending() {
+  const q = `${location.search || ''}${location.hash || ''}`;
+  if (/(?:^|[?&#])(authType|firebaseError|providerId)=/.test(q)) return true;
+  try {
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i) || '';
+      if (/^firebase:/i.test(k) && /redirect|pending/i.test(k)) return true;
+    }
+  } catch (e) {}
+  return false;
+}
 if ('serviceWorker' in navigator) {
   const hadSW = !!navigator.serviceWorker.controller;   // first ever visit: taking control is not an update
   addEventListener('load', () => navigator.serviceWorker.register('/sw.js').then(reg => {
@@ -316,7 +327,7 @@ if ('serviceWorker' in navigator) {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
     setInterval(check, 20 * 60 * 1000);
   }).catch(() => {}));
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) updateNow(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !authReturnPending()) updateNow(); });
 }
 let updating = false;
 function updateNow() {
@@ -330,6 +341,7 @@ function updateNow() {
   const btn = o.querySelector('button'), sec = o.querySelector('small b');
   let n = 10, t = setInterval(() => { n--; sec.textContent = n; if (n <= 0) go(); }, 1000);
   async function go() {
+    if (authReturnPending()) { clearInterval(t); o.remove(); document.body.style.overflow = ''; updating = false; return; }
     clearInterval(t); btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>Updating…';
     try { if (Store.pending() && Store.canSync()) await Promise.race([Store.flush(), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
     try { sessionStorage.setItem('mr-splash', '1'); } catch (e) {}
@@ -509,7 +521,7 @@ function authFail(e, out) {
     : /popup-blocked/.test(c) ? 'The browser blocked the Google window. Allow pop-ups for this site, or add the app to your home screen.'
     : /unauthorized-domain/.test(c) ? 'This web address is not allowed for sign-in yet (Firebase → Authentication → Settings → Authorized domains).'
     : /network/.test(c) ? 'No internet — sign-in needs a connection.'
-    : /redirect_uri|invalid-auth|argument-error|internal-error/.test(c) ? 'Sign-in from the home-screen app is not set up yet. Open the site in the browser to sign in for now.'
+    : /redirect_uri|invalid-auth|argument-error|internal-error/.test(c) ? 'Sign-in did not finish. Check the internet and try again.'
     : 'Sign-in failed: ' + c;
   msg(out ? 'Sign-out failed' : 'Sign-in failed', 'err');
   notice(t, { label: 'Try again', run: () => $('#auth').click() }, 9000);

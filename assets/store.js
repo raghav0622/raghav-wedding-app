@@ -8,8 +8,30 @@ import { firebaseConfig } from './firebase-config.js';
 import { describe } from './audit.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
-let useRedirect = false;   // home-screen app with working sign-in forwarding: whole-page sign-in
+
+// Google accepts only https://<authDomain>/__/auth/handler for this project.
+// authDomain must stay the firebaseapp.com host in firebase-config.js. Using the
+// PWA / Vercel host (the /__/auth proxy) makes Google return redirect_uri_mismatch.
+export function authDomainForSignIn(config) {
+  return String(config?.authDomain || '').trim().replace(/^https?:\/\//, '').split('/')[0];
+}
+export function googleRedirectUri(authDomain) {
+  const host = String(authDomain || '').trim().replace(/^https?:\/\//, '').split('/')[0];
+  return host ? `https://${host}/__/auth/handler` : '';
+}
+// A popup never finishes inside an installed PWA, a phone browser, or an in-app browser.
+export function wantsRedirectSignIn({ standalone = false, ua = '' } = {}) {
+  if (standalone) return true;
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
+  if (/FBAN|FBAV|Instagram|Line\/|WhatsApp|Twitter|Snapchat|GSA\/|; wv\)|WebView/i.test(ua)) return true;
+  return false;
+}
+
 const APP_MODE = typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
+let useRedirect = wantsRedirectSignIn({
+  standalone: APP_MODE,
+  ua: typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '',
+});
 const KEY = 'raghavkimehak:v3';
 // Private fields (phone numbers, notes) of public pages are stored in a separate
 // admin-only document "<section>__p", so non-admins never receive them.
@@ -368,28 +390,20 @@ export const Store = {
     try {
       const [app, fs, au] = await Promise.all([
         import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')]);
-      // Home-screen app: Google sign-in goes through this site's own address (/__/auth, proxied to Firebase by vercel.json),
-      // because a popup or a hop to another website loses the sign-in there (iPhone especially).
-      const cfg = { ...firebaseConfig };
-      // only if the forwarding really works (otherwise those pages would 404): check once, then remember
-      if (APP_MODE && /vercel\.app$/.test(location.hostname)) {
-        let okProxy = null; try { okProxy = sessionStorage.getItem('mr-authproxy'); } catch (e) {}
-        if (okProxy === null) {
-          okProxy = await Promise.race([
-            fetch('/__/auth/handler', { method: 'GET', cache: 'no-store' }).then(r => r.ok && /html/.test(r.headers.get('content-type') || '') ? '1' : '0').catch(() => '0'),
-            new Promise(r => setTimeout(() => r('0'), 2500)),
-          ]);
-          try { sessionStorage.setItem('mr-authproxy', okProxy); } catch (e) {}
-        }
-        if (okProxy === '1') { cfg.authDomain = location.host; useRedirect = true; }
-      }
+      const domain = authDomainForSignIn(firebaseConfig);
+      const cfg = { ...firebaseConfig, ...(domain ? { authDomain: domain } : {}) };
+      useRedirect = wantsRedirectSignIn({
+        standalone: APP_MODE,
+        ua: typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '',
+      });
       const a = app.initializeApp(cfg);
       // No Firestore IndexedDB persistence: it can stall on iPhone and silently block saving.
       // This file keeps its own copy in localStorage for offline viewing instead.
       fb = { db: fs.getFirestore(a), auth: au.getAuth(a), fs, au };
       this.mode = 'cloud';
       au.onAuthStateChanged(fb.auth, u => this._onUser(u));
-      au.getRedirectResult(fb.auth).catch(e => emit('authError', e));   // finishing a sign-in that went through Google's page
+      try { await au.getRedirectResult(fb.auth); }   // finish a sign-in that went through Google's page
+      catch (e) { emit('authError', e); }
     } catch (e) { this.mode = 'offline'; ready = true; emit('error', e); }
     emit('status');
     return this.mode;
@@ -538,9 +552,19 @@ export const Store = {
     const { au, auth } = fb;
     const p = new au.GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
-    if (useRedirect) return au.signInWithRedirect(auth, p);       // home-screen app: whole-page sign-in through this site's address
+    // Redirect URI is always https://<authDomain>/__/auth/handler (Firebase's), never this page.
+    if (useRedirect) return au.signInWithRedirect(auth, p);
     try { await au.signInWithPopup(auth, p); }
-    catch (e) { if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(e.code)) await au.signInWithRedirect(auth, p); else throw e; }
+    catch (e) {
+      const code = (e && e.code) || '';
+      if ([
+        'auth/popup-blocked',
+        'auth/operation-not-supported-in-this-environment',
+        'auth/web-storage-unsupported',
+        'auth/internal-error',
+      ].includes(code)) await au.signInWithRedirect(auth, p);
+      else throw e;
+    }
   },
   // Try briefly to send unsaved changes, then sign out no matter what
   // (anything not sent stays on this phone and goes out at the next admin sign-in).
