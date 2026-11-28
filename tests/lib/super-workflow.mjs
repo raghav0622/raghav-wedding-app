@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store } from '../../assets/store.js';
+import { DATA_SECTIONS, Store } from '../../assets/store.js';
+import { getSide, setForcedSide, setSide } from '../../assets/ui.js';
 import { doc } from './cache.mjs';
 
 const nek = item => [{ id: 'n-' + item, item, who: 'Pandit', amt: 251 }];
@@ -153,6 +154,39 @@ describe('super admin', { concurrency: false }, () => {
     assert.equal(copy.messages.length, 3);
   });
 
+  test('show functions for moves rooms, checklists and contacts, and both keeps the side just shown', () => {
+    setForcedSide('', true);
+    setSide('bride');
+    assert.equal(getSide(), 'bride');
+    assert.equal(Store.dataSide(), 'bride');
+    assert.equal(Store.get('rooms').rooms.m1.party, 'Mitruka');
+    assert.equal(Store.get('rooms').rooms['207'], undefined);
+    assert.equal(Store.get('checklists').lists[0].name, 'Bride pack');
+    assert.equal(Store.get('contacts').items[0].name, 'Mehndi');
+    setSide('groom');
+    assert.equal(Store.dataSide(), 'groom');
+    assert.equal(Store.get('rooms').rooms['207'].party, 'Goyal');
+    assert.equal(Store.get('rooms').rooms.m1, undefined);
+    assert.equal(Store.get('checklists').lists[0].name, 'Groom pack');
+    assert.equal(Store.get('contacts').items[0].name, 'Pandit');
+    setSide('all');
+    assert.equal(getSide(), 'all');
+    assert.equal(Store.dataSide(), 'groom');
+    assert.equal(localStorage.getItem('mr-dataside'), 'groom');
+    assert.equal(Store.get('rooms').rooms['207'].party, 'Goyal');
+    assert.equal(Store.get('checklists').lists[0].name, 'Groom pack');
+    assert.equal(Store.get('contacts').items[0].name, 'Pandit');
+    setSide('bride');
+    setSide('all');
+    assert.equal(getSide(), 'all');
+    assert.equal(Store.dataSide(), 'bride');
+    assert.equal(localStorage.getItem('mr-dataside'), 'bride');
+    assert.equal(Store.get('rooms').rooms.m1.party, 'Mitruka');
+    assert.equal(Store.get('rooms').rooms['207'], undefined);
+    assert.equal(Store.get('checklists').lists[0].name, 'Bride pack');
+    assert.equal(Store.get('contacts').items[0].name, 'Mehndi');
+  });
+
   test('restoring a bride-side backup keeps the live groom functions and drops groom rooms', () => {
     Store.set('schedule', { events: [
       { id: 'live-groom', title: 'Live baraat', side: 'groom', date: '2026-12-12' },
@@ -186,5 +220,45 @@ describe('super admin', { concurrency: false }, () => {
     assert.equal(ids.includes('file-groom'), false);
     assert.ok(ids.includes('live-groom'));
     assert.equal(out.schedule.events.find(e => e.id === 'live-groom').title, 'Live baraat');
+    for (const section of DATA_SECTIONS) if (out[section]) Store.replace(section, out[section], true);
+    assert.equal(doc('rooms').rooms['207'].party, 'Goyal');
+    assert.equal(doc('rooms__p')['207'].phone, '9811111111');
+    assert.equal(doc('checklists').lists[0].name, 'Groom pack');
+    assert.equal(doc('contacts').items[0].name, 'Pandit');
+    assert.equal(doc('rooms_b').rooms.b9.party, 'Bride restore');
+    assert.equal(doc('checklists_b').lists[0].name, 'Yes');
+    assert.equal(doc('contacts_b').items[0].name, 'Yes');
+    assert.equal(doc('schedule_g').events.find(e => e.id === 'live-groom').title, 'Live baraat');
+    assert.equal((doc('schedule_g').events || []).some(e => e.id === 'file-groom'), false);
+    assert.equal(doc('schedule_b').events.find(e => e.id === 'file-bride').title, 'File mehndi');
+
+    const groomFile = Store.normalizeBackup({
+      scope: 'groom',
+      by: 'cgoyal200@gmail.com',
+      rooms: { rooms: { '207': { party: 'Groom from file' } }, cap: {} },
+      rooms_b: { rooms: { b9: { party: 'Wipe bride' } }, cap: {}, side: 'bride', venues: [] },
+      checklists: { lists: [{ id: 'g2', name: 'Groom from file' }] },
+      checklists_b: { lists: [{ id: 'wipe', name: 'Wipe' }] },
+      contacts: { items: [{ id: 'g2', name: 'Groom from file', phone: '9' }] },
+      contacts_b: { items: [{ id: 'wipe', name: 'Wipe', phone: '0' }] },
+      schedule: { events: [
+        { id: 'live-groom', title: 'Baraat from file', side: 'groom', date: '2026-12-12' },
+        { id: 'file-bride', title: 'Should not replace', side: 'bride', date: '2026-12-11' },
+      ] },
+    });
+    assert.equal(groomFile.rooms_b, undefined);
+    assert.equal(groomFile.checklists_b, undefined);
+    assert.equal(groomFile.contacts_b, undefined);
+    assert.equal(groomFile.schedule.events.some(e => e.title === 'Should not replace'), false);
+    assert.equal(groomFile.schedule.events.find(e => e.id === 'file-bride').title, 'File mehndi');
+    for (const section of DATA_SECTIONS) if (groomFile[section]) Store.replace(section, groomFile[section], true);
+    assert.equal(doc('rooms').rooms['207'].party, 'Groom from file');
+    assert.equal(doc('checklists').lists[0].name, 'Groom from file');
+    assert.equal(doc('contacts').items[0].name, 'Groom from file');
+    assert.equal(doc('rooms_b').rooms.b9.party, 'Bride restore');
+    assert.equal(doc('checklists_b').lists[0].name, 'Yes');
+    assert.equal(doc('contacts_b').items[0].name, 'Yes');
+    assert.equal(doc('schedule_g').events.find(e => e.id === 'live-groom').title, 'Baraat from file');
+    assert.equal(doc('schedule_b').events.find(e => e.id === 'file-bride').title, 'File mehndi');
   });
 });
