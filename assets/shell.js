@@ -310,8 +310,10 @@ $('#install').addEventListener('click', install);
 // ---------- updates: when a new version is published, everyone must refresh ----------
 function authReturnPending() {
   const q = `${location.search || ''}${location.hash || ''}`;
-  if (/(?:^|[?&#])(authType|firebaseError|providerId)=/.test(q)) return true;
+  if (/(?:^|[?&#])(authType|firebaseError|providerId|g_at|g_id)=/.test(q)) return true;
   try {
+    const t = +sessionStorage.getItem('mr-auth-pending');
+    if (t && Date.now() - t < 60000) return true;
     for (let i = 0; i < sessionStorage.length; i++) {
       const k = sessionStorage.key(i) || '';
       if (/^firebase:/i.test(k) && /redirect|pending/i.test(k)) return true;
@@ -521,7 +523,7 @@ function authFail(e, out) {
     : /popup-blocked/.test(c) ? 'The browser blocked the Google window. Allow pop-ups for this site, or add the app to your home screen.'
     : /unauthorized-domain/.test(c) ? 'This web address is not allowed for sign-in yet (Firebase → Authentication → Settings → Authorized domains).'
     : /network/.test(c) ? 'No internet — sign-in needs a connection.'
-    : /redirect_uri|invalid-auth|argument-error|internal-error/.test(c) ? 'Sign-in did not finish. Check the internet and try again.'
+    : /redirect_uri|invalid-auth|argument-error|internal-error|invalid-credential/.test(c) ? 'Sign-in did not finish. Check the internet and try again.'
     : 'Sign-in failed: ' + c;
   msg(out ? 'Sign-out failed' : 'Sign-in failed', 'err');
   notice(t, { label: 'Try again', run: () => $('#auth').click() }, 9000);

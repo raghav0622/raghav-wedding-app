@@ -2,6 +2,7 @@ import './env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { firebaseConfig } from '../assets/firebase-config.js';
+import { allowedAuthReturn, authBridgeUrl, bridgeHandoffUrl, parseAuthBridgeHash } from '../hosting/bridge.mjs';
 import { __test, authDomainForSignIn, googleRedirectUri, wantsRedirectSignIn } from '../assets/store.js';
 
 const { merge, noteDeleted } = __test;
@@ -103,13 +104,27 @@ test('Google sign-in uses the Firebase auth handler, not the page address', () =
   assert.notEqual(googleRedirectUri(domain), googleRedirectUri('raghav-wedding-app.vercel.app'));
 });
 
-test('installed apps and phones use redirect sign-in', () => {
-  assert.equal(wantsRedirectSignIn({ standalone: true, ua: 'Mozilla/5.0' }), true);
-  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit' }), true);
-  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit Chrome/120.0.0.0 Mobile' }), true);
-  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit Chrome/120.0.0.0' }), true);
-  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'WhatsApp/2.24.1' }), true);
-  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit Chrome/120.0.0.0' }), false);
+test('fresh sign-in finishes on the Firebase host, not a cross-site redirect', () => {
+  assert.equal(wantsRedirectSignIn({ standalone: true, ua: 'Mozilla/5.0' }), false);
+  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit' }), false);
+  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit Chrome/120.0.0.0 Mobile' }), false);
+  assert.equal(wantsRedirectSignIn({ standalone: false, ua: 'WhatsApp/2.24.1' }), false);
+  const back = 'https://raghav-wedding-app.vercel.app/rooms';
+  const bridge = new URL(authBridgeUrl(back, 'n1'));
+  assert.equal(bridge.origin, 'https://wedding-3dd04.firebaseapp.com');
+  assert.equal(bridge.pathname, '/auth-bridge.html');
+  assert.equal(bridge.searchParams.get('return'), back);
+  assert.equal(googleRedirectUri(authDomainForSignIn(firebaseConfig)), 'https://wedding-3dd04.firebaseapp.com/__/auth/handler');
+  assert.equal(allowedAuthReturn(back), true);
+  assert.equal(allowedAuthReturn('http://localhost:4173/'), true);
+  assert.equal(allowedAuthReturn('https://evil.example/steal'), false);
+  assert.equal(allowedAuthReturn('https://raghav-wedding-app.vercel.app.evil.com/'), false);
+  const handoff = new URL(bridgeHandoffUrl(back, 'n1', 'id', 'at'));
+  assert.equal(handoff.search, '');
+  assert.match(handoff.hash, /g_at=/);
+  assert.deepEqual(parseAuthBridgeHash(handoff.hash, 'n1'), { idToken: 'id', accessToken: 'at' });
+  assert.equal(parseAuthBridgeHash(handoff.hash, 'other'), null);
+  assert.equal(bridgeHandoffUrl('https://evil.example/', 'n1', 'id', 'at'), '');
 });
 
 test('merge tolerates an empty remote or local list', () => {

@@ -6,6 +6,7 @@
 // If firebase-config.js is not filled in, the app runs in device-only mode.
 import { firebaseConfig } from './firebase-config.js';
 import { describe } from './audit.js';
+import { allowedAuthReturn, authBridgeUrl, parseAuthBridgeHash } from '../hosting/bridge.mjs';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 
@@ -19,19 +20,46 @@ export function googleRedirectUri(authDomain) {
   const host = String(authDomain || '').trim().replace(/^https?:\/\//, '').split('/')[0];
   return host ? `https://${host}/__/auth/handler` : '';
 }
-// A popup never finishes inside an installed PWA, a phone browser, or an in-app browser.
-export function wantsRedirectSignIn({ standalone = false, ua = '' } = {}) {
-  if (standalone) return true;
-  if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
-  if (/FBAN|FBAV|Instagram|Line\/|WhatsApp|Twitter|Snapchat|GSA\/|; wv\)|WebView/i.test(ua)) return true;
+// signInWithRedirect from the Vercel page cannot finish: browsers block the
+// firebaseapp.com helper's storage, so getRedirectResult comes back empty.
+// Phones, desktops, and the installed app all go to auth-bridge.html instead.
+export function wantsRedirectSignIn() {
   return false;
 }
 
-const APP_MODE = typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
-let useRedirect = wantsRedirectSignIn({
-  standalone: APP_MODE,
-  ua: typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '',
-});
+// Google's token arrives in the hash with a nonce this device stored before leaving.
+let googleHandoff = null;
+let googleHandoffProblem = null;
+function readHandoff() {
+  const hash = typeof location !== 'undefined' && location ? String(location.hash || '') : '';
+  if (!/(?:^|[&#])g_(?:at|id)=/.test(hash)) return;
+  let expect = '';
+  try { expect = sessionStorage.getItem('mr-auth-nonce') || ''; } catch (e) {}
+  const parsed = parseAuthBridgeHash(hash, expect);
+  try { sessionStorage.removeItem('mr-auth-nonce'); } catch (e) {}
+  try {
+    if (parsed) sessionStorage.setItem('mr-auth-pending', String(Date.now()));
+    else sessionStorage.removeItem('mr-auth-pending');
+  } catch (e) {}
+  try {
+    if (typeof history !== 'undefined' && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+  } catch (e) {}
+  if (parsed) googleHandoff = parsed;
+  else googleHandoffProblem = Object.assign(new Error('Sign-in could not be finished on this device'), { code: 'auth/invalid-credential' });
+}
+readHandoff();
+
+export function startGoogleSignIn() {
+  const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const here = `${location.origin}${location.pathname}${location.search}`;
+  if (!allowedAuthReturn(here)) {
+    const err = new Error('This address cannot finish sign-in');
+    err.code = 'auth/unauthorized-domain';
+    throw err;
+  }
+  sessionStorage.setItem('mr-auth-nonce', nonce);
+  location.assign(authBridgeUrl(here, nonce));
+}
 const KEY = 'raghavkimehak:v3';
 // Private fields (phone numbers, notes) of public pages are stored in a separate
 // admin-only document "<section>__p", so non-admins never receive them.
@@ -392,17 +420,22 @@ export const Store = {
         import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-auth.js')]);
       const domain = authDomainForSignIn(firebaseConfig);
       const cfg = { ...firebaseConfig, ...(domain ? { authDomain: domain } : {}) };
-      useRedirect = wantsRedirectSignIn({
-        standalone: APP_MODE,
-        ua: typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '',
-      });
       const a = app.initializeApp(cfg);
       // No Firestore IndexedDB persistence: it can stall on iPhone and silently block saving.
       // This file keeps its own copy in localStorage for offline viewing instead.
       fb = { db: fs.getFirestore(a), auth: au.getAuth(a), fs, au };
       this.mode = 'cloud';
       au.onAuthStateChanged(fb.auth, u => this._onUser(u));
-      try { await au.getRedirectResult(fb.auth); }   // finish a sign-in that went through Google's page
+      if (googleHandoffProblem) emit('authError', googleHandoffProblem);
+      if (googleHandoff) {
+        const token = googleHandoff;
+        googleHandoff = null;
+        try {
+          await au.signInWithCredential(fb.auth, au.GoogleAuthProvider.credential(token.idToken || null, token.accessToken || null));
+        } catch (e) { emit('authError', e); }
+        finally { try { sessionStorage.removeItem('mr-auth-pending'); } catch (err) {} }
+      }
+      try { await au.getRedirectResult(fb.auth); }   // an older sign-in that already left for Google
       catch (e) { emit('authError', e); }
     } catch (e) { this.mode = 'offline'; ready = true; emit('error', e); }
     emit('status');
@@ -548,23 +581,9 @@ export const Store = {
   },
   retry() { this.flush(); },
 
-  async signIn() {
-    const { au, auth } = fb;
-    const p = new au.GoogleAuthProvider();
-    p.setCustomParameters({ prompt: 'select_account' });
-    // Redirect URI is always https://<authDomain>/__/auth/handler (Firebase's), never this page.
-    if (useRedirect) return au.signInWithRedirect(auth, p);
-    try { await au.signInWithPopup(auth, p); }
-    catch (e) {
-      const code = (e && e.code) || '';
-      if ([
-        'auth/popup-blocked',
-        'auth/operation-not-supported-in-this-environment',
-        'auth/web-storage-unsupported',
-        'auth/internal-error',
-      ].includes(code)) await au.signInWithRedirect(auth, p);
-      else throw e;
-    }
+  signIn() {
+    // Leaves this page for the Firebase host. Google's redirect_uri stays the firebaseapp.com handler.
+    startGoogleSignIn();
   },
   // Try briefly to send unsaved changes, then sign out no matter what
   // (anything not sent stays on this phone and goes out at the next admin sign-in).

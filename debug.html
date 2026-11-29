@@ -31,7 +31,7 @@ button{font:700 15px system-ui;min-height:44px;padding:0 18px;border-radius:10px
 <ol id="out"></ol>
 <script type="module">
 import { firebaseConfig } from '/assets/firebase-config.js';
-import { OWNERS, adminSide, BRIDE_ONLY, GROOM_ONLY } from '/assets/store.js';
+import { OWNERS, adminSide, BRIDE_ONLY, GROOM_ONLY, startGoogleSignIn } from '/assets/store.js';
 const SDK='https://www.gstatic.com/firebasejs/10.14.1/';
 const out=document.getElementById('out');
 function row(title){const li=document.createElement('li');li.innerHTML='<span class="wait">…</span><div><b></b><code></code></div>';li.querySelector('b').textContent=title;out.appendChild(li);
@@ -112,7 +112,7 @@ function hint(e){const c=errText(e);
 document.getElementById('go').addEventListener('click',run);
 document.getElementById('cp').addEventListener('click',async e=>{const t=[...out.querySelectorAll('li')].map(li=>`${li.firstChild.textContent} ${li.querySelector('b').textContent}: ${li.querySelector('code').textContent}`).join('\n');
  try{await navigator.clipboard.writeText('Wedding planner diagnostics '+new Date().toLocaleString('en-IN')+'\n'+t);e.target.textContent='Copied — paste it in chat'}catch(x){e.target.textContent='Copy blocked — take a screenshot'}});
-document.getElementById('sin').addEventListener('click',async()=>{try{await fb.au.signInWithPopup(fb.auth,new fb.au.GoogleAuthProvider());run()}catch(e){const r=row('Sign-in');r.bad(errText(e)+(String(e.code).includes('unauthorized-domain')?'\n→ Firebase → Authentication → Settings → Authorized domains → add '+location.host:''))}});
+document.getElementById('sin').addEventListener('click',()=>{try{startGoogleSignIn()}catch(e){const r=row('Sign-in');r.bad(errText(e)+(String(e.code).includes('unauthorized-domain')?'\n→ Firebase → Authentication → Settings → Authorized domains → add '+location.host:''))}});
 run();
 </script>
 </body>

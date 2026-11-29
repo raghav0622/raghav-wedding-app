@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sign in · Raghav &amp; Mehak</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 17px/1.45 system-ui, sans-serif; background: #2a0f22; color: #fff; }
+  main { max-width: 28rem; padding: 24px; }
+  a { color: #f3d7a1; }
+</style>
+</head>
+<body>
+<main>
+  <p id="m">Opening Google…</p>
+</main>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { allowedAuthReturn, bridgeHandoffUrl } from './bridge.mjs';
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyC7U8p6L7ijmYxuCWV67fX10f_LDeRXIhU',
+  authDomain: 'wedding-3dd04.firebaseapp.com',
+  projectId: 'wedding-3dd04',
+  storageBucket: 'wedding-3dd04.firebasestorage.app',
+  messagingSenderId: '250394931803',
+  appId: '1:250394931803:web:56bb04522c0db7005dc57e',
+};
+const TARGET = 'mr-bridge-target';
+const m = document.getElementById('m');
+const say = (t, href) => {
+  m.textContent = t + ' ';
+  if (href) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = 'Back to the app';
+    m.appendChild(a);
+  }
+};
+
+let back = '';
+try {
+  const params = new URLSearchParams(location.search);
+  let returnHref = params.get('return') || '';
+  let nonce = params.get('nonce') || '';
+  if (returnHref) {
+    try { sessionStorage.setItem(TARGET, JSON.stringify({ returnHref, nonce })); } catch (e) {}
+  } else {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(TARGET) || 'null');
+      if (saved) { returnHref = saved.returnHref || ''; nonce = saved.nonce || ''; }
+    } catch (e) {}
+  }
+  back = allowedAuthReturn(returnHref) ? returnHref : '';
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  let result = null;
+  let redirectFailed = false;
+  try { result = await getRedirectResult(auth); }
+  catch (e) {
+    say('Sign-in did not finish. ' + ((e && e.message) || 'Google did not complete sign-in.'), back);
+    redirectFailed = true;
+  }
+  if (redirectFailed) {
+    // The message above is the one to show.
+  } else if (result) {
+    const cred = GoogleAuthProvider.credentialFromResult(result);
+    const next = bridgeHandoffUrl(returnHref, nonce, (cred && cred.idToken) || '', (cred && cred.accessToken) || '');
+    if (!next) { say('Google did not return a sign-in token.', back); }
+    else {
+      try { sessionStorage.removeItem(TARGET); } catch (e) {}
+      location.replace(next);
+    }
+  } else if (!back || !nonce) {
+    say('Open sign-in from the wedding app.', '');
+  } else if (/(?:^|[?&])(authType|firebaseError)=/.test(location.search)) {
+    say('Sign-in did not finish. Go back and tap Sign in again.', back);
+  } else {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await signInWithRedirect(auth, provider);
+  }
+} catch (e) {
+  if (!m.querySelector('a')) say('Sign-in did not finish. Check the internet and try again from the app.', back);
+}
+</script>
+</body>
+</html>
