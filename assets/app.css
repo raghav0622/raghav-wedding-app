@@ -80,8 +80,8 @@ h2{font-size:clamp(22px,4vw,28px)}
 .tabbar .active{color:var(--mari-2)}
 .tabbar .active i{background:#ffc94a29;animation:tabpop .35s cubic-bezier(.2,1.6,.4,1)}
 @keyframes tabpop{0%{transform:scale(.8)}100%{transform:scale(1)}}
-@media(max-width:991.98px){body{padding-bottom:calc(62px + env(safe-area-inset-bottom))}}
-.offcanvas-bottom.more-sheet{height:auto;max-height:82vh;border-radius:22px 22px 0 0;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+@media(max-width:991.98px){body{padding-bottom:calc(62px + 24px + env(safe-area-inset-bottom))}}   /* tab bar + breathing room, so the last card is never under it */
+.offcanvas-bottom.more-sheet{height:auto;max-height:82vh;max-height:82dvh;overflow-y:auto;border-radius:22px 22px 0 0;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 .more-sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--bs-border-color);margin:10px auto 4px}
 .more-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .more-grid a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:82px;border-radius:16px;background:var(--bs-tertiary-bg);text-decoration:none;color:var(--bs-body-color);font-weight:600;font-size:13px;text-align:center;padding:6px}
@@ -144,7 +144,10 @@ button.row-main{all:unset;cursor:pointer;flex:1;min-width:0}
 .modal-title{font-family:"Rozha One",serif;font-size:24px}
 @media(max-width:575.98px){
   .modal-dialog.sheet{margin:0;position:fixed;left:0;right:0;bottom:0;max-width:none}
-  .modal-dialog.sheet .modal-content{border-radius:22px 22px 0 0;max-height:92vh;padding-bottom:env(safe-area-inset-bottom)}
+  .modal-dialog.sheet .modal-content{border-radius:22px 22px 0 0;max-height:92vh;max-height:92dvh;padding-bottom:env(safe-area-inset-bottom);display:flex;flex-direction:column;overflow:hidden}
+  /* the middle of a sheet scrolls; the title bar and the Save / Cancel row always stay in view */
+  .modal-dialog.sheet .modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .modal-dialog.sheet .modal-header,.modal-dialog.sheet .modal-footer{flex:none}
   .modal.fade .modal-dialog.sheet{transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.9,.3,1)}
   .modal.show .modal-dialog.sheet{transform:none}
 }
@@ -443,3 +446,6 @@ body{overflow-x:hidden}   /* on body only: it passes to the page itself, so the 
 @media (max-width:360px){.plan{grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr)}.room{padding:7px}.room .no b{font-size:17px}.room .cap{font-size:10px;padding:0 4px}}
 .refused-bar{display:flex;gap:10px;align-items:flex-start;margin:12px auto 0;max-width:min(1140px,calc(100% - 24px));padding:12px 14px;border-radius:14px;background:#fff4d6;color:#6b4a00;border:1px solid #f4c45a;font-size:14px}
 .refused-bar i{font-size:18px;color:#d18a00;margin-top:1px}
+
+/* desktop/tablet dialogs: same idea, never taller than the screen */
+@media(min-width:576px){.modal-dialog:not(.modal-dialog-scrollable) .modal-content{max-height:calc(100dvh - 3.5rem)}.modal-dialog:not(.modal-dialog-scrollable) .modal-body{overflow-y:auto;min-height:0}}
